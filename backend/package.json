@@ -1,0 +1,21 @@
+{
+  "name": "kkmp-kerten-backend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1189.0",
+    "@aws-sdk/s3-request-presigner": "3.1189.0",
+    "@neon/functions": "0.11.0",
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

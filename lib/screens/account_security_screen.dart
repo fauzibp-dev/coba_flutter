@@ -22,7 +22,9 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     _reload();
   }
 
-  void _reload() => _future = CommerceRepository.instance.notificationPreferences();
+  void _reload() {
+    _future = CommerceRepository.instance.notificationPreferences();
+  }
 
   Future<void> _savePrefs(Map<String, dynamic> prefs, String key, bool value) async {
     setState(() => _saving = true);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'core/config/backend_config.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/home_shell.dart';
 import 'services/commerce_repository.dart';
@@ -12,7 +13,7 @@ class ShopMartApp extends StatefulWidget {
 }
 
 class _ShopMartAppState extends State<ShopMartApp> {
-  static const _currentVersion = '1.5.4';
+  static const _currentVersion = BackendConfig.appVersion;
   late Future<Map<String, dynamic>> _settings;
 
   @override
@@ -21,7 +22,9 @@ class _ShopMartAppState extends State<ShopMartApp> {
     _reload();
   }
 
-  void _reload() => _settings = CommerceRepository.instance.publicAppSettings();
+  void _reload() {
+    _settings = CommerceRepository.instance.publicAppSettings();
+  }
 
   bool _versionLowerThan(String current, String minimum) {
     List<int> parts(String value) => value
@@ -129,7 +132,7 @@ class _ReleaseGateScreen extends StatelessWidget {
                     const SizedBox(height: 20),
                     FilledButton(onPressed: onAction, child: Text(actionLabel)),
                     const SizedBox(height: 12),
-                    const Text('KKMP Kerten v1.5.4', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                    const Text('KKMP Kerten v${BackendConfig.appVersion}', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
                   ],
                 ),
               ),

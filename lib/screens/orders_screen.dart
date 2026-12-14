@@ -23,7 +23,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     _reload();
   }
 
-  void _reload() => _future = ShopRepository.instance.myOrders();
+  void _reload() {
+    _future = ShopRepository.instance.myOrders();
+  }
 
   Future<void> _open(String id) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: id)));

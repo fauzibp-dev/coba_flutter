@@ -1,3 +1,4 @@
+import '../core/config/backend_config.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
@@ -30,7 +31,9 @@ class _AccountScreenState extends State<AccountScreen> {
     _reload();
   }
 
-  void _reload() => _future = _load();
+  void _reload() {
+    _future = _load();
+  }
 
   Future<List<dynamic>> _load() async {
     final repo = ShopRepository.instance;
@@ -210,7 +213,7 @@ class _AccountScreenState extends State<AccountScreen> {
               const SizedBox(height: 16),
               OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout_rounded), label: const Text('Keluar')),
               const SizedBox(height: 28),
-              const Center(child: Text('KKMP Kerten v1.5.4\nDeveloped by fauzibondanp', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, height: 1.5, color: AppTheme.textSecondary))),
+              const Center(child: Text('KKMP Kerten v${BackendConfig.appVersion}\nDeveloped by fauzibondanp', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, height: 1.5, color: AppTheme.textSecondary))),
             ],
           );
         },

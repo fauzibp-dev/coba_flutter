@@ -1,6 +1,8 @@
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app_media.dart';
+
 class ChatAttachmentRepository {
   ChatAttachmentRepository._();
   static final instance = ChatAttachmentRepository._();
@@ -14,7 +16,7 @@ class ChatAttachmentRepository {
     final ext = file.path.split('.').last.toLowerCase();
     if (!{'jpg','jpeg','png','webp'}.contains(ext)) throw StateError('Lampiran chat harus JPG, PNG, atau WebP.');
     final path = '${user.id}/$conversationId/${DateTime.now().microsecondsSinceEpoch}.$ext';
-    await db.storage.from('chat-attachments').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: file.mimeType, upsert: false));
+    await AppMedia.instance.upload('chat-attachments', path, bytes);
     await db.from('messages').insert({
       'conversation_id': conversationId,
       'sender_id': user.id,
@@ -24,5 +26,6 @@ class ChatAttachmentRepository {
     });
   }
 
-  Future<String> signedUrl(String path) => db.storage.from('chat-attachments').createSignedUrl(path, 900);
+  Future<String> signedUrl(String path) =>
+      AppMedia.instance.signedUrl('chat-attachments', path);
 }

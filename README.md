@@ -1,5 +1,7 @@
 # KKMP Kerten
 
+**Integrasi Flutter–Neon v1.5.5.** Build dari branch integrasi memakai gateway Neon untuk data belanja, pesan, dan media baru. Supabase Auth mengelola akun dan sesi yang sudah dipakai pelanggan. [Panduan menjalankan dan memverifikasi integrasi](neon/README.md).
+
 **PRECHECK STARTUP XIAOMI:** Jalankan `bash scripts/run_uts_maestro.sh doctor` dahulu, baru `smoke` setelah layar HP menampilkan aplikasi. Script tidak lagi melaporkan banyak FAIL akibat startup tunggal. [Panduan](.maestro/uts/README.md).
 
 **Perbaikan instalasi berulang driver Maestro (11 November 2026):** jalankan `bash scripts/run_uts_maestro.sh smoke`. Sekarang smoke dijalankan dalam satu proses Maestro (bukan `maestro test` berulang tiap flow). Baca [panduan](.maestro/uts/README.md).

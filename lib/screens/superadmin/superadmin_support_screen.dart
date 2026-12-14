@@ -159,7 +159,9 @@ class _SupportThreadScreenState extends State<_SupportThreadScreen> {
     super.dispose();
   }
 
-  void _reload() => _future = SuperadminOperationsRepository.instance.messages(_conversationId);
+  void _reload() {
+    _future = SuperadminOperationsRepository.instance.messages(_conversationId);
+  }
 
   Future<void> _send() async {
     if (_sending || _controller.text.trim().isEmpty) return;

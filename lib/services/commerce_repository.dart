@@ -1,6 +1,8 @@
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app_media.dart';
+
 class CommerceRepository {
   CommerceRepository._();
   static final instance = CommerceRepository._();
@@ -207,11 +209,7 @@ class CommerceRepository {
     final ext = file.path.split('.').last.toLowerCase();
     final safeExt = {'jpg', 'jpeg', 'png', 'webp', 'pdf'}.contains(ext) ? ext : 'jpg';
     final path = '${user!.id}/$orderId/${DateTime.now().microsecondsSinceEpoch}.$safeExt';
-    await db.storage.from('payment-proofs').uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(contentType: file.mimeType, upsert: false),
-        );
+    await AppMedia.instance.upload('payment-proofs', path, bytes);
     final result = await db.rpc('submit_manual_payment_proof', params: {
       'p_order_id': orderId,
       'p_proof_path': path,
@@ -223,7 +221,7 @@ class CommerceRepository {
   }
 
   Future<String> signedPaymentProofUrl(String path) =>
-      db.storage.from('payment-proofs').createSignedUrl(path, 900);
+      AppMedia.instance.signedUrl('payment-proofs', path);
 
   Future<String> requestReturn({
     required String orderId,
@@ -248,7 +246,7 @@ class CommerceRepository {
     if (bytes.length > 8 * 1024 * 1024) throw StateError('Bukti retur maksimal 8 MB.');
     final ext = file.path.split('.').last.toLowerCase();
     final path = '${user!.id}/$returnId/${DateTime.now().microsecondsSinceEpoch}.$ext';
-    await db.storage.from('return-evidence').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: file.mimeType));
+    await AppMedia.instance.upload('return-evidence', path, bytes);
     final row = await db.from('return_evidence').insert({
       'return_id': returnId,
       'uploaded_by': user!.id,
@@ -264,8 +262,8 @@ class CommerceRepository {
     if (bytes.length > 5 * 1024 * 1024) throw StateError('Foto ulasan maksimal 5 MB.');
     final ext = file.path.split('.').last.toLowerCase();
     final path = '${user!.id}/$reviewId/${DateTime.now().microsecondsSinceEpoch}.$ext';
-    await db.storage.from('review-images').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: file.mimeType));
-    final url = db.storage.from('review-images').getPublicUrl(path);
+    await AppMedia.instance.upload('review-images', path, bytes);
+    final url = AppMedia.instance.publicUrl('review-images', path);
     await db.from('review_images').insert({'review_id': reviewId, 'image_url': url});
     return url;
   }

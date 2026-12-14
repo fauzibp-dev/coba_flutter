@@ -5,6 +5,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'core/config/backend_config.dart';
+import 'core/config/neon_http_client.dart';
 import 'core/config/supabase_config.dart';
 import 'services/client_error_reporter.dart';
 
@@ -36,6 +38,11 @@ Future<void> main() async {
   await Supabase.initialize(
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
+    httpClient: NeonHttpClient(
+      authProject: Uri.parse(SupabaseConfig.url),
+      gateway: BackendConfig.gateway,
+      publishableKey: SupabaseConfig.publishableKey,
+    ),
   );
   Supabase.instance.client.auth.onAuthStateChange.listen((state) {
     if (state.session != null) unawaited(ClientErrorReporter.instance.flush());

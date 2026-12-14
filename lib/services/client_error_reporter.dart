@@ -1,3 +1,4 @@
+import '../core/config/backend_config.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -36,7 +37,7 @@ class ClientErrorReporter {
       'p_stack': safe(trace?.toString() ?? '', 5000),
       'p_screen': safe(screen, 120),
       'p_severity': source == 'platform_uncaught' ? 'fatal' : 'error',
-      'p_app_version': '1.5.4',
+      'p_app_version': BackendConfig.appVersion,
       'p_platform': defaultTargetPlatform.name,
     });
     unawaited(flush());

@@ -1,6 +1,8 @@
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app_media.dart';
+
 class SuperadminRepository {
   SuperadminRepository._();
   static final instance = SuperadminRepository._();
@@ -164,18 +166,14 @@ class SuperadminRepository {
     if (bytes.length > 5 * 1024 * 1024) {
       throw StateError('Ukuran gambar maksimal 5 MB.');
     }
-    final mime = image.mimeType ?? (ext == 'jpg' ? 'image/jpeg' : 'image/$ext');
     final path = '$storeId/$productId/${DateTime.now().microsecondsSinceEpoch}.$ext';
-    await db.storage.from('product-images').uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(contentType: mime, upsert: false),
-        );
-    final url = db.storage.from('product-images').getPublicUrl(path);
+    await AppMedia.instance.upload('product-images', path, bytes);
+    final url = AppMedia.instance.publicUrl('product-images', path);
     await db.from('product_images').update({'is_primary': false}).eq('product_id', productId);
     await db.from('product_images').insert({
       'product_id': productId,
       'image_url': url,
+      'storage_path': path,
       'is_primary': true,
       'sort_order': 0,
     });

@@ -1,3 +1,4 @@
+import '../../core/config/backend_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -63,7 +64,7 @@ class _SuperadminErrorLogsScreenState extends State<SuperadminErrorLogsScreen> {
       'p_stack': 'Manual test initiated by Super Admin',
       'p_screen': 'Super Admin / Error Logs',
       'p_severity': 'warning',
-      'p_app_version': '1.5.4',
+      'p_app_version': BackendConfig.appVersion,
       'p_platform': 'flutter',
     });
     if (mounted) setState(_reload);

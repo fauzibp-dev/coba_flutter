@@ -2,6 +2,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/utils/app_utils.dart';
+import '../core/config/supabase_config.dart';
+import 'app_media.dart';
 
 class ShopRepository {
   ShopRepository._();
@@ -90,6 +92,7 @@ class ShopRepository {
     final response = await db.auth.signUp(
       email: email.trim(),
       password: password,
+      emailRedirectTo: SupabaseConfig.mobileAuthRedirect,
       data: {'full_name': name.trim()},
     );
     return response.session != null;
@@ -488,16 +491,13 @@ class ShopRepository {
       final bytes = await image.readAsBytes();
       final ext = image.path.split('.').last.toLowerCase();
       final path = '$storeId/$id/${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await db.storage.from('product-images').uploadBinary(
-            path,
-            bytes,
-            fileOptions: FileOptions(contentType: image.mimeType, upsert: false),
-          );
-      final url = db.storage.from('product-images').getPublicUrl(path);
+      await AppMedia.instance.upload('product-images', path, bytes);
+      final url = AppMedia.instance.publicUrl('product-images', path);
       await db.from('product_images').update({'is_primary': false}).eq('product_id', id);
       await db.from('product_images').insert({
         'product_id': id,
         'image_url': url,
+        'storage_path': path,
         'is_primary': true,
         'sort_order': 0,
       });

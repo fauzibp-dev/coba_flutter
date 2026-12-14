@@ -5,6 +5,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'core/config/backend_config.dart';
+import 'core/config/neon_http_client.dart';
 import 'core/config/supabase_config.dart';
 import 'services/client_error_reporter.dart';
 
@@ -36,10 +38,32 @@ Future<void> main() async {
   await Supabase.initialize(
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
+    authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.pkce),
+    httpClient: NeonHttpClient(
+      authProject: Uri.parse(SupabaseConfig.url),
+      gateway: BackendConfig.gateway,
+      publishableKey: SupabaseConfig.publishableKey,
+    ),
   );
-  Supabase.instance.client.auth.onAuthStateChange.listen((state) {
-    if (state.session != null) unawaited(ClientErrorReporter.instance.flush());
-  });
+  final recoveryAccount = ValueNotifier<String?>(null);
+  Supabase.instance.client.auth.onAuthStateChange.listen(
+    (state) {
+      final accountId = state.session?.user.id;
+      if (state.event == AuthChangeEvent.passwordRecovery && accountId != null) {
+        recoveryAccount.value = accountId;
+      } else if (state.event == AuthChangeEvent.signedOut ||
+          (accountId != null && recoveryAccount.value != accountId)) {
+        recoveryAccount.value = null;
+      }
+      if (state.session != null) unawaited(ClientErrorReporter.instance.flush());
+    },
+    onError: (Object _, StackTrace _) {
+      ClientErrorReporter.instance.record(
+        StateError('Sesi autentikasi gagal diperbarui.'),
+        source: 'auth_session',
+      );
+    },
+  );
   unawaited(ClientErrorReporter.instance.flush());
-  runApp(const ShopMartApp());
+  runApp(ShopMartApp(recoveryAccount: recoveryAccount));
 }

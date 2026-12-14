@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app_media.dart';
+
 import 'shop_repository.dart';
 
 class AdminOperationsRepository {
@@ -63,7 +65,7 @@ class AdminOperationsRepository {
   }
 
   Future<String> signedPaymentProofUrl(String path) =>
-      db.storage.from('payment-proofs').createSignedUrl(path, 900);
+      AppMedia.instance.signedUrl('payment-proofs', path);
 
   Future<Map<String, dynamic>> settings() async {
     final storeId = await _storeId();

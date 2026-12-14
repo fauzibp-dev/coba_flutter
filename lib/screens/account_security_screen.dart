@@ -22,7 +22,9 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     _reload();
   }
 
-  void _reload() => _future = CommerceRepository.instance.notificationPreferences();
+  void _reload() {
+    _future = CommerceRepository.instance.notificationPreferences();
+  }
 
   Future<void> _savePrefs(Map<String, dynamic> prefs, String key, bool value) async {
     setState(() => _saving = true);
@@ -47,7 +49,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     if (email == null) return;
     try {
       await CommerceRepository.instance.sendPasswordReset(email);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Link reset password dikirim ke $email.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Buka tautan yang dikirim ke $email di perangkat ini.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
@@ -100,7 +102,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     if (confirmed == true) {
       try {
         await CommerceRepository.instance.updateEmail(controller.text);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Perubahan email dikirim. Ikuti konfirmasi dari Supabase Auth.')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Buka tautan konfirmasi perubahan email pada perangkat ini.')));
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
       }

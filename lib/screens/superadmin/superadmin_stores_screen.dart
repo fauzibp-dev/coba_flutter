@@ -20,7 +20,9 @@ class _SuperadminStoresScreenState extends State<SuperadminStoresScreen> {
     _reload();
   }
 
-  void _reload() => _future = SuperadminRepository.instance.stores();
+  void _reload() {
+    _future = SuperadminRepository.instance.stores();
+  }
 
   Future<void> _edit([Map<String, dynamic>? store]) async {
     final name = TextEditingController(text: store?['name']?.toString() ?? '');

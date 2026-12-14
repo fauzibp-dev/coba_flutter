@@ -28,7 +28,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_loading || !_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
       if (_register) {
@@ -37,7 +37,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (active) {
           Navigator.pop(context, true);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Akun dibuat. Cek email untuk konfirmasi, lalu masuk.')));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Akun dibuat. Buka tautan konfirmasi email pada perangkat ini, lalu masuk.')));
           setState(() => _register = false);
         }
       } else {
@@ -52,31 +52,52 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _forgotPassword() async {
-    final email = TextEditingController(text: _email.text.trim());
-    final ok = await showDialog<bool>(
+    if (_loading) return;
+    final form = GlobalKey<FormState>();
+    var email = _email.text.trim();
+    final recipient = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reset Password'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Masukkan email akun. KKMP Kerten akan meminta Supabase Auth mengirim link pemulihan password.'),
-          const SizedBox(height: 12),
-          TextField(controller: email, keyboardType: TextInputType.emailAddress, autofocus: true, decoration: const InputDecoration(labelText: 'Email')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(context, email.text.contains('@')), child: const Text('Kirim Link')),
-        ],
-      ),
+      builder: (context) {
+        void submit() {
+          if (form.currentState!.validate()) Navigator.pop(context, email);
+        }
+
+        return AlertDialog(
+          title: const Text('Pulihkan Kata Sandi'),
+          content: Form(
+            key: form,
+            child: TextFormField(
+              initialValue: email,
+              autofocus: true,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email akun'),
+              onChanged: (value) => email = value.trim(),
+              onFieldSubmitted: (_) => submit(),
+              validator: (value) =>
+                  RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email) ? null : 'Email tidak valid.',
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+            FilledButton(onPressed: submit, child: const Text('Kirim Tautan')),
+          ],
+        );
+      },
     );
-    if (ok == true) {
-      try {
-        await CommerceRepository.instance.sendPasswordReset(email.text);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Link reset password dikirim ke ${email.text.trim()}.')));
-      } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    if (!mounted || recipient == null) return;
+    setState(() => _loading = true);
+    try {
+      await CommerceRepository.instance.sendPasswordReset(recipient);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Jika email terdaftar, buka tautan pemulihan di perangkat ini.'),
+        ));
       }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(error))));
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
-    email.dispose();
   }
 
   @override

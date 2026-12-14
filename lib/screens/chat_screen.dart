@@ -1,7 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/utils/app_utils.dart';
@@ -55,23 +56,25 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Stream<List<Map<String, dynamic>>> _messagesStream(String conversationId) {
-    return Supabase.instance.client
-        .from('messages')
-        .stream(primaryKey: ['id'])
-        .eq('conversation_id', conversationId)
-        .order('created_at');
+    Stream<int> ticks() async* {
+      yield 0;
+      yield* Stream.periodic(const Duration(seconds: 4), (count) => count + 1);
+    }
+    return ticks()
+        .asyncMap((_) => ShopRepository.instance.messages(conversationId))
+        .distinct((before, after) => jsonEncode(before) == jsonEncode(after));
   }
 
   Future<void> _send() async {
-    if (_conversation == null || _controller.text.trim().isEmpty) return;
+    if (_conversation == null || _sending || _controller.text.trim().isEmpty) return;
     final text = _controller.text;
     _controller.clear();
     setState(() => _sending = true);
     try {
       await ShopRepository.instance.sendMessage(_conversation!['id'] as String, text);
     } catch (e) {
-      _controller.text = text;
       if (mounted) {
+        if (_controller.text.isEmpty) _controller.text = text;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(friendlyError(e))),
         );

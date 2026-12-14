@@ -1,3 +1,4 @@
+import '../core/config/backend_config.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
@@ -16,7 +17,7 @@ class ClientErrorExport {
       'Severity: ${field('severity')}',
       'Sumber: ${field('source')}',
       'Halaman: ${field('screen')}',
-      'Versi: KKMP Kerten 1.5.4',
+      'Versi: KKMP Kerten ${BackendConfig.appVersion}',
       'Pengguna: ${field('user_id').substring(0, field('user_id').length < 8 ? field('user_id').length : 8)}...',
       'Pesan: ${field('message')}',
       'Stack trace:',

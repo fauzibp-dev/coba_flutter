@@ -22,7 +22,9 @@ class _SuperadminAuditScreenState extends State<SuperadminAuditScreen> {
     _reload();
   }
 
-  void _reload() => _future = SuperadminRepository.instance.auditLogs(limit: 300);
+  void _reload() {
+    _future = SuperadminRepository.instance.auditLogs(limit: 300);
+  }
 
   @override
   Widget build(BuildContext context) {

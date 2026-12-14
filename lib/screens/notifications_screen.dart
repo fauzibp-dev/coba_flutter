@@ -19,7 +19,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   void initState() { super.initState(); _reload(); }
-  void _reload() => _future = ShopRepository.instance.notifications();
+  void _reload() {
+    _future = ShopRepository.instance.notifications();
+  }
 
   Future<void> _open(Map<String, dynamic> row) async {
     if (row['is_read'] != true) await ShopRepository.instance.markNotificationRead(row['id'] as String);

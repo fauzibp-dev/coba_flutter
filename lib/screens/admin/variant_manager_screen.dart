@@ -21,7 +21,9 @@ class _VariantManagerScreenState extends State<VariantManagerScreen> {
     _reload();
   }
 
-  void _reload() => _future = VariantRepository.instance.load(widget.productId);
+  void _reload() {
+    _future = VariantRepository.instance.load(widget.productId);
+  }
 
   Future<void> _addOption() async {
     final c = TextEditingController();

@@ -1,6 +1,7 @@
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app_media.dart';
 import 'shop_repository.dart';
 
 class ProductGalleryRepository {
@@ -54,12 +55,7 @@ class ProductGalleryRepository {
       throw StateError('Ukuran gambar maksimal 5 MB.');
     }
     final path = '$authorizedStoreId/$productId/${DateTime.now().microsecondsSinceEpoch}.$ext';
-    final mime = file.mimeType ?? (ext == 'jpg' ? 'image/jpeg' : 'image/$ext');
-    await db.storage.from('product-images').uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(contentType: mime, upsert: false),
-        );
+    await AppMedia.instance.upload('product-images', path, bytes);
 
     try {
       final existing = await images(productId);
@@ -67,7 +63,7 @@ class ProductGalleryRepository {
       if (shouldPrimary) {
         await db.from('product_images').update({'is_primary': false}).eq('product_id', productId);
       }
-      final url = db.storage.from('product-images').getPublicUrl(path);
+      final url = AppMedia.instance.publicUrl('product-images', path);
       final row = await db.from('product_images').insert({
         'product_id': productId,
         'image_url': url,
@@ -77,7 +73,11 @@ class ProductGalleryRepository {
       }).select('id').single();
       return row['id'] as String;
     } catch (_) {
-      await db.storage.from('product-images').remove([path]);
+      try {
+        await AppMedia.instance.deleteProductImage(path);
+      } catch (_) {
+        // Keep the database error when a rollback also fails.
+      }
       rethrow;
     }
   }
@@ -120,7 +120,7 @@ class ProductGalleryRepository {
         _legacyStoragePath(image['image_url']?.toString() ?? '');
     if (path != null && path.isNotEmpty) {
       try {
-        await db.storage.from('product-images').remove([path]);
+        await AppMedia.instance.deleteProductImage(path);
       } catch (_) {
         // A missing legacy object must not leave the catalog unusable.
       }

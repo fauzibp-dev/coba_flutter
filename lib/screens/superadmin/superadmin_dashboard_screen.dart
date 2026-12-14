@@ -27,7 +27,9 @@ class _SuperadminDashboardScreenState extends State<SuperadminDashboardScreen> {
   late Future<Map<String, dynamic>> _future;
   @override
   void initState() { super.initState(); _reload(); }
-  void _reload() => _future = SuperadminRepository.instance.dashboard();
+  void _reload() {
+    _future = SuperadminRepository.instance.dashboard();
+  }
   Future<void> _open(Widget screen) async { await Navigator.push(context, MaterialPageRoute(builder: (_) => screen)); if (mounted) setState(_reload); }
 
   @override

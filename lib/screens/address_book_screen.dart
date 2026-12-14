@@ -20,7 +20,9 @@ class _AddressBookScreenState extends State<AddressBookScreen> {
     _reload();
   }
 
-  void _reload() => _future = ShopRepository.instance.addresses();
+  void _reload() {
+    _future = ShopRepository.instance.addresses();
+  }
 
   Future<void> _open([Map<String, dynamic>? address]) async {
     final changed = await showModalBottomSheet<bool>(

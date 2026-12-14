@@ -18,6 +18,7 @@ Bila branch lokal sudah ada, jalankan `git switch codex/neon-flutter` lalu `git 
 ## Koneksi dan login
 
 - Flutter mempertahankan alur masuk, daftar, keluar, pemulihan kata sandi, dan pengaturan akun dari Supabase Auth. Gateway memverifikasi issuer, audience, tanda tangan, masa berlaku, dan role token sebelum memakai identitasnya untuk kueri ke Neon.
+- Pemulihan kata sandi pada Android dan iOS memakai `com.fauzibondanp.shopmart://auth-callback`. Daftarkan URL persis itu pada **Authentication → URL Configuration → Redirect URLs** di project Supabase yang dipakai. Buka tautan email pada perangkat yang meminta pemulihan agar Supabase dapat menukar kode PKCE dan aplikasi menampilkan formulir kata sandi baru.
 - Gateway menerbitkan token internal untuk Data API. UUID akun dari token yang telah diverifikasi dipakai untuk menyinkronkan identitas dan profil. Kebijakan PostgreSQL mengatur data pelanggan, admin toko, dan Super Admin.
 - Semua permintaan data PostgREST dari Flutter memakai gateway. Katalog terbuka untuk pengunjung. Keranjang, checkout, pesanan, dan operasi pengelola memerlukan sesi yang sah.
 - Chat memuat pesan dari Neon setiap empat detik selama percakapan terbuka. Foto produk yang sudah disalin membaca Neon Object Storage. Upload baru juga memakai Neon. Bukti bayar dan lampiran lama disalin ketika pertama kali dapat dibaca dengan sesi yang berizin. Foto ulasan disimpan privat dan diberikan URL sementara setelah ulasannya tampil.
@@ -34,6 +35,6 @@ Bila branch lokal sudah ada, jalankan `git switch codex/neon-flutter` lalu `git 
 
 ## Uji sebelum peralihan produksi
 
-Uji login dengan akun yang bisa dipakai, pastikan riwayat pesanan mengikuti akun tersebut, lalu coba alamat, jumlah barang, checkout, chat, dan unggahan sebagai pelanggan. Uji pengelolaan produk dan bukti bayar dengan peran pengelola yang sesuai. Cek juga satu sesi pengunjung untuk memastikan katalog tampil.
+Uji login dengan akun yang bisa dipakai, pastikan riwayat pesanan mengikuti akun tersebut, lalu coba alamat, jumlah barang, checkout, chat, dan unggahan sebagai pelanggan. Uji pemulihan kata sandi sampai berhasil masuk dengan kata sandi baru. Uji pengelolaan produk dan bukti bayar dengan peran pengelola yang sesuai. Cek juga satu sesi pengunjung untuk memastikan katalog tampil.
 
 Pilih satu waktu peralihan transaksi setelah backend dan APK yang kompatibel siap. Salin perubahan yang masuk sejak snapshot uji, cocokkan stok dan pesanan, lalu arahkan build produksi ke gateway produksi.

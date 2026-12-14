@@ -1,6 +1,7 @@
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/config/supabase_config.dart';
 import 'app_media.dart';
 
 class CommerceRepository {
@@ -281,7 +282,10 @@ class CommerceRepository {
     await db.from('notification_preferences').upsert({'user_id': user!.id, ...values, 'updated_at': DateTime.now().toUtc().toIso8601String()});
   }
 
-  Future<void> sendPasswordReset(String email) => db.auth.resetPasswordForEmail(email.trim());
+  Future<void> sendPasswordReset(String email) => db.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: SupabaseConfig.passwordRecoveryRedirect,
+      );
 
   Future<void> updatePassword(String password) => db.auth.updateUser(UserAttributes(password: password));
 

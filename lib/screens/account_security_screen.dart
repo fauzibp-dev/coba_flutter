@@ -49,7 +49,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     if (email == null) return;
     try {
       await CommerceRepository.instance.sendPasswordReset(email);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Link reset password dikirim ke $email.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Buka tautan yang dikirim ke $email di perangkat ini.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }

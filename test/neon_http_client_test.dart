@@ -58,9 +58,10 @@ void main() {
     expect(request.followRedirects, isFalse);
   });
 
-  test('keeps login and legacy signed media requests with the Auth project', () async {
+  test('keeps login, recovery and legacy signed media with the Auth project', () async {
     for (final path in [
       '/auth/v1/token?grant_type=password',
+      '/auth/v1/recover?redirect_to=com.fauzibondanp.shopmart%3A%2F%2Fauth-callback',
       '/storage/v1/object/sign/chat-attachments/old-attachment.jpg',
     ]) {
       await client.post(Uri.parse(source + path), headers: {'apikey': publicKey});

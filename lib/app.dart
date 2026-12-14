@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'core/config/backend_config.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/home_shell.dart';
+import 'screens/password_recovery_screen.dart';
 import 'services/commerce_repository.dart';
 
 class ShopMartApp extends StatefulWidget {
-  const ShopMartApp({super.key});
+  const ShopMartApp({super.key, required this.recoveryAccount});
+
+  final ValueNotifier<String?> recoveryAccount;
 
   @override
   State<ShopMartApp> createState() => _ShopMartAppState();
@@ -48,12 +51,24 @@ class _ShopMartAppState extends State<ShopMartApp> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'KKMP Kerten',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: FutureBuilder<Map<String, dynamic>>(
+  Widget build(BuildContext context) => ValueListenableBuilder<String?>(
+        valueListenable: widget.recoveryAccount,
+        child: _storefront(),
+        builder: (context, accountId, storefront) => MaterialApp(
+          key: ValueKey(accountId),
+          title: 'KKMP Kerten',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          home: accountId == null
+              ? storefront
+              : PasswordRecoveryScreen(
+                  accountId: accountId,
+                  onCompleted: () => widget.recoveryAccount.value = null,
+                ),
+        ),
+      );
+
+  Widget _storefront() => FutureBuilder<Map<String, dynamic>>(
         future: _settings,
         builder: (context, snapshot) {
           // The public settings network request must not delay the first
@@ -93,9 +108,7 @@ class _ShopMartAppState extends State<ShopMartApp> {
           }
           return const HomeShell();
         },
-      ),
-    );
-  }
+      );
 }
 
 class _ReleaseGateScreen extends StatelessWidget {

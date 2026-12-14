@@ -1,0 +1,29 @@
+"use server";
+import {redirect} from "next/navigation";
+import {revalidatePath} from "next/cache";
+import {api,rpc,session,signIn,signOut,requireAdmin,requireStaff} from "../lib/server.js";
+import {id,quantity,choice,query,landingKey,defaults,shippingMethods,paymentMethods,orderStatuses} from "../lib/contracts.mjs";
+const field=(f,k,max=2000)=>String(f.get(k)||"").trim().slice(0,max);
+function required(f,k,max=2000){const x=field(f,k,max);if(!x)throw Error("Lengkapi kolom wajib.");return x;}
+async function perform(path,fn){
+ let target=path;
+ try{if(!(await session()))throw Error("Silakan masuk.");const next=await fn();if(next)target=next;revalidatePath("/", "layout");}
+ catch(e){target=path+(path.includes("?")?"&":"?")+"error="+encodeURIComponent(e instanceof Error?e.message:"Permintaan gagal.");}
+ redirect(target);
+}
+export async function login(f){
+ let ok=false;try{await signIn(required(f,"email",254),String(f.get("password")||""));ok=true;}catch{}
+ redirect(ok?"/":"/?error=Login%20gagal%20atau%20akun%20belum%20diizinkan.");
+}
+export async function logout(){await signOut();redirect("/");}
+export async function addCart(f){await perform("/marketplace",async()=>{const q=quantity(f.get("quantity"));if(q<1)throw Error("Jumlah minimal satu.");await rpc("add_to_cart",{p_product_id:id(f.get("product")),p_variant_id:f.get("variant")?id(f.get("variant")):null,p_quantity:q});return "/cart";});}
+export async function changeCart(f){await perform("/cart",()=>rpc("set_cart_quantity",{p_item_id:id(f.get("item")),p_quantity:quantity(f.get("quantity"))}).then(()=>null));}
+export async function addAddress(f){await perform("/cart",async()=>{const u=await session();await api("addresses",{method:"POST",body:{user_id:u.id,label:required(f,"label",80),recipient_name:required(f,"recipient_name",120),phone:required(f,"phone",40),province:required(f,"province",100),city:required(f,"city",100),district:required(f,"district",100),address_line:required(f,"address_line",500),postal_code:field(f,"postal_code",20)||null,is_default:false}});});}
+export async function checkout(f){await perform("/cart",async()=>{const args={p_address_id:id(f.get("address")),p_shipping_method:choice(f.get("shipping"),shippingMethods),p_voucher_code:field(f,"voucher",80)||null};
+ await rpc("quote_checkout_v2",args);
+ const order=await rpc("create_checkout_v2",{...args,p_payment_method:choice(f.get("payment"),paymentMethods),p_notes:field(f,"notes",500)||null,p_client_request_id:id(f.get("request_id"))});
+ return "/orders?created="+encodeURIComponent(id(order));});}
+export async function saveLanding(f){await perform("/admin/cms",async()=>{await requireAdmin();const u=await session();const value=Object.fromEntries(Object.keys(defaults).map(k=>[k,required(f,k,2000)]));await api("app_settings?on_conflict=key",{method:"POST",prefer:"resolution=merge-duplicates,return=minimal",body:{key:landingKey,value,is_public:false,updated_by:u.id,updated_at:new Date().toISOString()}});return "/admin/cms?saved=1";});}
+export async function setOrder(f){await perform("/admin/orders",async()=>{await requireStaff(id(f.get("store")));await rpc("admin_update_order_status",{p_order_id:id(f.get("order")),p_status:choice(f.get("status"),orderStatuses),p_note:field(f,"note",500)||null});});}
+export async function saveProduct(f){await perform("/admin/products",async()=>{await requireAdmin();const price=Number(f.get("price"));if(!Number.isFinite(price)||price<0)throw Error("Harga tidak valid.");await rpc("superadmin_save_product",{p_product_id:f.get("product")?id(f.get("product")):null,p_store_id:id(f.get("store")),p_name:required(f,"name",200),p_description:field(f,"description",2000),p_price:price,p_compare_at_price:null,p_category_id:f.get("category")?id(f.get("category")):null,p_sku:field(f,"sku",100)||null,p_stock:quantity(f.get("stock")),p_status:choice(f.get("status"),["active","draft","archived"]),p_featured:f.get("featured")==="on",p_stock_reason:"Web internal"});});}
+export async function verifyPayment(f){await perform("/admin/payments",async()=>{await requireStaff(id(f.get("store")));await rpc("verify_manual_payment_proof",{p_proof_id:id(f.get("proof")),p_approved:choice(f.get("decision"),["approve","reject"])==="approve",p_note:field(f,"note",500)||null});});}

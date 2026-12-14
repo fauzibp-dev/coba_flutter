@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/utils/app_utils.dart';
+import '../core/config/supabase_config.dart';
 import 'app_media.dart';
 
 class ShopRepository {
@@ -91,6 +92,7 @@ class ShopRepository {
     final response = await db.auth.signUp(
       email: email.trim(),
       password: password,
+      emailRedirectTo: SupabaseConfig.mobileAuthRedirect,
       data: {'full_name': name.trim()},
     );
     return response.session != null;

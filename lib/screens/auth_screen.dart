@@ -37,7 +37,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (active) {
           Navigator.pop(context, true);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Akun dibuat. Cek email untuk konfirmasi, lalu masuk.')));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Akun dibuat. Buka tautan konfirmasi email pada perangkat ini, lalu masuk.')));
           setState(() => _register = false);
         }
       } else {

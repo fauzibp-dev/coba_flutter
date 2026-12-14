@@ -102,7 +102,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     if (confirmed == true) {
       try {
         await CommerceRepository.instance.updateEmail(controller.text);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Perubahan email dikirim. Ikuti konfirmasi dari Supabase Auth.')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Buka tautan konfirmasi perubahan email pada perangkat ini.')));
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
       }

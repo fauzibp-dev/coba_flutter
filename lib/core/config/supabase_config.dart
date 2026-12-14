@@ -11,7 +11,7 @@ class SupabaseConfig {
     defaultValue: 'sb_publishable_8WcXLNJ9kxnOvJogE4UXag_OTMzTJ5M',
   );
 
-  static String? get passwordRecoveryRedirect {
+  static String? get mobileAuthRedirect {
     if (kIsWeb) return null;
     return switch (defaultTargetPlatform) {
       TargetPlatform.android || TargetPlatform.iOS =>

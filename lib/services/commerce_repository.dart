@@ -284,12 +284,15 @@ class CommerceRepository {
 
   Future<void> sendPasswordReset(String email) => db.auth.resetPasswordForEmail(
         email.trim(),
-        redirectTo: SupabaseConfig.passwordRecoveryRedirect,
+        redirectTo: SupabaseConfig.mobileAuthRedirect,
       );
 
   Future<void> updatePassword(String password) => db.auth.updateUser(UserAttributes(password: password));
 
-  Future<void> updateEmail(String email) => db.auth.updateUser(UserAttributes(email: email.trim()));
+  Future<void> updateEmail(String email) => db.auth.updateUser(
+        UserAttributes(email: email.trim()),
+        emailRedirectTo: SupabaseConfig.mobileAuthRedirect,
+      );
 
   Future<void> requestAccountDeletion({String? reason}) async {
     if (user == null) throw StateError('AUTH_REQUIRED');

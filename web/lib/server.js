@@ -1,0 +1,47 @@
+import { cookies } from "next/headers";
+import { cache } from "react";
+import { isAllowed, query, landingKey, landing } from "./contracts.mjs";
+const cookieName="kkmp_session";
+function config(){
+ const auth=process.env.KKMP_AUTH_URL, key=process.env.KKMP_AUTH_KEY, gateway=process.env.KKMP_API_URL;
+ if(!auth||!key||!gateway||![auth,gateway].every(x=>{try{return new URL(x).protocol==="https:"}catch{return false}}))throw Error("Konfigurasi server belum lengkap.");
+ return {auth:auth.replace(/\/$/,""),gateway:gateway.replace(/\/$/,""),key};
+}
+async function request(url,options={}){
+ const res=await fetch(url,{...options,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+ const body=await res.text();
+ if(!res.ok)throw Error(res.status===401?"Sesi tidak valid. Masuk kembali.":res.status===403?"Akses ditolak.":"Permintaan gagal ("+res.status+"). Periksa input atau hubungi admin.");
+ return body?JSON.parse(body):null;
+}
+export async function signIn(email,password){
+ const {auth,key}=config();
+ const data=await request(auth+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:key,"content-type":"application/json"},body:JSON.stringify({email,password})});
+ if(!isAllowed(data?.user?.id,process.env.KKMP_ALLOWED_USER_IDS)||!data.access_token)throw Error("Akun tidak diizinkan untuk preview internal.");
+ (await cookies()).set(cookieName,data.access_token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:Math.min(Number(data.expires_in)||3600,3600)});
+}
+export async function signOut(){
+ // Do not revoke the other Android sessions. Only remove this browser's cookie.
+ (await cookies()).delete(cookieName);
+}
+export const session=cache(async()=>{
+ const token=(await cookies()).get(cookieName)?.value;if(!token)return null;
+ try{
+  const {auth,key}=config();const user=await request(auth+"/auth/v1/user",{headers:{apikey:key,authorization:"Bearer "+token}});
+  if(!isAllowed(user?.id,process.env.KKMP_ALLOWED_USER_IDS))return null;
+  return {id:user.id,email:user.email,token};
+ }catch{return null;}
+});
+export async function api(path,{method="GET",body,prefer}={}){
+ const user=await session();if(!user)throw Error("Silakan masuk.");
+ const {gateway}=config();
+ return request(gateway+"/rest/v1/"+path,{method,headers:{authorization:"Bearer "+user.token,"content-type":"application/json",...(prefer?{prefer}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+}
+export const rpc=(name,body={})=>api("rpc/"+name,{method:"POST",body});
+export const roles=cache(async()=>{
+ const user=await session();if(!user)return {superAdmin:false,members:[]};
+ const [superAdmin,members]=await Promise.all([rpc("is_platform_super_admin"),api(query("store_members",{select:"store_id,role",user_id:"eq."+user.id}))]);
+ return {superAdmin:superAdmin===true,members:members||[]};
+});
+export async function requireAdmin(){const r=await roles();if(!r.superAdmin)throw Error("Hanya Super Admin.");return r;}
+export async function requireStaff(store){const r=await roles();if(!r.superAdmin&&!r.members.some(m=>m.store_id===store))throw Error("Akses toko ditolak.");return r;}
+export async function getLanding(){const rows=await api(query("app_settings",{select:"value",key:"eq."+landingKey,limit:"1"}));return landing(rows?.[0]?.value);}

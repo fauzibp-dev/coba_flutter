@@ -1,0 +1,33 @@
+# KKMP Kerten Web — private preview
+
+Judul magang: **PERANCANGAN DAN IMPLEMENTASI ARSITEKTUR PLATFORM KOPERASI DIGITAL BERBASIS ANDROID DAN WEB DENGAN INTEGRASI COMMERCE, BACK-OFFICE OPERATIONS, DAN PENGENDALIAN AKSES BERBASIS PERAN PADA KKMP KERTEN**
+
+## Arsitektur
+Next.js App Router sebagai BFF (Backend for Frontend). Browser -> Next server actions -> Supabase Auth (akun lama) -> gateway Neon -> Data API -> PostgreSQL RLS/RPC. Tidak ada service role atau koneksi owner database pada web. Tidak ada database transaksi duplikat. Sesi server memakai cookie HttpOnly, SameSite=Lax, Secure pada production dan maksimal satu jam; login ulang ketika habis, refresh token belum diimplementasikan. Semua halaman dan aksi memeriksa allowlist UUID pengguna melalui endpoint Auth. Pendaftaran publik tidak tersedia.
+
+## Menjalankan
+- Node 22+, buka folder web.
+- Salin .env.example ke .env.local. Isi KKMP_AUTH_KEY dari publishable key proyek Supabase, KKMP_ALLOWED_USER_IDS dengan UUID Auth akun penguji milik Anda (Authentication > Users), jangan menggunakan service-role. Gateway default staging.
+- npm install; npm test; npm run dev. Buka http://localhost:3000.
+- npm run build; npm start untuk memeriksa build.
+
+## Deployment Vercel
+Import repo fauzibp-dev/coba_flutter; gunakan codex/kkmp-web sebagai branch preview, Root Directory web, Next.js, Node 22. Atur tiga endpoint/key dan allowlist pada Environment Variables. Aktifkan Deployment Protection jika tersedia. Jangan arahkan ke production Neon kosong. Jangan buka registrasi atau akses publik sampai UAT dan SMTP selesai. Tidak perlu domain sendiri. Web dan APK staging harus menggunakan gateway staging yang sama. Vercel preview tidak berarti cutover produksi.
+
+## Cakupan implementasi pertama
+- Landing page dengan CMS enam field teks menggunakan app_settings key kkmp_web_landing_v1, is_public=false selama internal. Migrasi neon/migrations/003_web_landing_read.sql memberi SELECT hanya untuk key CMS kepada authenticated; RLS asli membatasi penulisan Super Admin. Terapkan pada branch staging/tujuan yang sesuai sebelum UAT CMS. Konten CMS bukan penyimpanan rahasia. Belum ada workflow draft/publish, histori revisi atau unggah CMS.
+- Marketplace: pencarian/filter atas 100 produk terbaru, gambar, varian, cart bersama, tambah alamat, quote dan checkout RPC yang sama dengan Android (UUID retry; create_checkout_v2 memeriksa ID sebelum quote ulang), riwayat pesanan.
+- Admin: daftar dan status pesanan; daftar produk/inventaris dan tambah produk oleh Super Admin; metadata pembayaran (verifikasi file asli masih melalui Android); monitoring pemasok, PO, stocktake; Super Admin daftar pengguna/peran, perubahan keanggotaan dan hak Super Admin (akun sendiri diblokir), audit, CMS. Edit produk, pengadaan mutasi, stock opname mutasi, bukti bayar upload/view, retur, chat, reset/email callback dan refresh sesi belum selesai.
+- Customer, owner/admin/staff store dan Super Admin mengikuti database, bukan role buatan web. Tidak mengubah DB atau gateway. UI bukan pengganti RLS. Batas 100 baris untuk preview; pagination/reporting lengkap belum ada.
+
+## Acceptance test (belum E2E)
+1. Tanpa cookie atau UUID di luar allowlist: hanya login, akses /admin dan action ditolak.
+2. Login dengan akun lama; cocokkan UUID dan riwayat pesanan dengan Android. Akun customer non-staff tidak boleh mengakses admin atau CMS; staff toko A tidak boleh melihat data privat toko B; Super Admin dapat melihat lintas toko.
+3. Edit judul CMS, simpan, reload landing; pastikan customer tidak bisa mengubah app_settings.
+4. Tambah item dari Android lalu baca web; ubah jumlah dari web lalu baca Android. Tambah alamat (UAT-036); reload, pilih saat checkout. Quote dengan alamat/voucher valid dan invalid.
+5. Checkout hanya data uji; retry UUID yang sama harus menghasilkan satu order; periksa stok, pembayaran, audit, dan riwayat Android. Jangan kirim uang sungguhan. Uji race stok dua sesi.
+6. Periksa akses bukti bayar privat, transaksi dan rollback sebelum cutover. Tidak boleh menganggap CI sebagai E2E.
+7. Sebelum produksi: lockfile, audit dependency, E2E, rate limiting, secure session refresh, email links, pagination, data reconciliation, production gateway dan database, maintenance/rollback, dan review privilege/RLS. APK internal belum dinyatakan lulus hanya karena web dibangun.
+
+## Pemetaan topik magang
+Arsitektur Android + web: satu Auth/Gateway/Data API, diagram di handbook. Commerce: cart, alamat, quote, checkout, order. Back-office: produk, pesanan, stok, pemasok, pengadaan, pembayaran. RBAC: pemeriksaan sesi + RLS + RPC, audit. Bukti: PR, CI, SQL read-only, UAT lintas klien; pisahkan hasil implementasi dan hasil tes.

@@ -1,0 +1,4 @@
+import {id} from "../../../../lib/contracts.mjs";
+import {api,publicRpc,roles,publicSiteEnabled} from "../../../../lib/server.js";
+export const dynamic="force-dynamic";
+export async function GET(_request,{params}){try{const image=id((await params).id);const r=await roles();const data=r.superAdmin?await api("rpc/kkmp_cms_media_read_v1",{method:"POST",body:{p_id:image}}):publicSiteEnabled()?await publicRpc("kkmp_cms_media_read_v1",{p_id:image}):null;if(!data||!["image/jpeg","image/png","image/webp"].includes(data.mime)||typeof data.base64!=="string")return new Response(null,{status:404});return new Response(Buffer.from(data.base64,"base64"),{headers:{"Content-Type":data.mime,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"}});}catch{return new Response(null,{status:404});}}

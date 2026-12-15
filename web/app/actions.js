@@ -1,7 +1,7 @@
 "use server";
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
-import {api,rpc,session,signIn,signOut,requireAdmin,requireStaff,paymentProofUrl,uploadPaymentProof} from "../lib/server.js";
+import {api,rpc,session,signIn,signOut,requireAdmin,requireStaff,paymentProofUrl,uploadPaymentProof,uploadCmsImage,uploadProductImage} from "../lib/server.js";
 import {id,quantity,choice,query,landingKey,defaults,shippingMethods,paymentMethods,orderStatuses} from "../lib/contracts.mjs";
 import {amount} from "../lib/pos.mjs";
 const field=(f,k,max=2000)=>String(f.get(k)||"").trim().slice(0,max);
@@ -23,7 +23,7 @@ export async function addAddress(f){await perform("/cart",async()=>{const u=awai
 export async function checkout(f){await perform("/cart",async()=>{const args={p_address_id:id(f.get("address")),p_shipping_method:choice(f.get("shipping"),shippingMethods),p_voucher_code:field(f,"voucher",80)||null};
  const order=await rpc("create_checkout_v2",{...args,p_payment_method:choice(f.get("payment"),paymentMethods),p_notes:field(f,"notes",500)||null,p_client_request_id:id(f.get("request_id"))});
  return "/orders?created="+encodeURIComponent(id(order));});}
-export async function saveLanding(f){await perform("/admin/cms",async()=>{await requireAdmin();const value=Object.fromEntries(Object.keys(defaults).map(k=>[k,required(f,k,2000)]));await rpc("kkmp_cms_save_v1",{p_content:value});return "/admin/cms?saved=1";});}
+export async function saveLanding(f){await perform("/admin/cms",async()=>{await requireAdmin();const value={...Object.fromEntries(Object.keys(defaults).map(k=>[k,required(f,k,2000)])),history:field(f,"history",4000),seoTitle:field(f,"seoTitle",100),seoDescription:field(f,"seoDescription",250),heroImage:field(f,"heroImage",36)};for(const k of ["organization","gallery","news"]){const raw=String(f.get(k)||"[]");if(raw.length>320000)throw Error("Konten terlalu besar.");value[k]=JSON.parse(raw);}await rpc("kkmp_cms_save_v1",{p_content:value});return "/admin/cms?saved=1";});}
 export async function setOrder(f){await perform("/admin/orders",async()=>{await requireStaff(id(f.get("store")));await rpc("admin_update_order_status",{p_order_id:id(f.get("order")),p_status:choice(f.get("status"),orderStatuses),p_note:field(f,"note",500)||null});});}
 export async function saveProduct(f){await perform("/admin/products",async()=>{const store=id(f.get("store"));await requireStaff(store);const price=amount(String(f.get("price")||""),false);await rpc("kkmp_catalog_save_v1",{p_store_id:store,p_request_id:id(f.get("request")),p_product_id:f.get("product")?id(f.get("product")):null,p_name:required(f,"name",200),p_description:field(f,"description",2000),p_price:price,p_category_id:f.get("category")?id(f.get("category")):null,p_sku:field(f,"sku",100)||null,p_status:choice(f.get("status"),["active","draft","archived"]),p_featured:f.get("featured")==="on"});return "/admin/products?store="+encodeURIComponent(store)+"&saved=1";});}
 export async function verifyPayment(f){await perform("/admin/payments",async()=>{await requireStaff(id(f.get("store")));const proof=id(f.get("proof")),approved=choice(f.get("decision"),["approve","reject"])==="approve",note=required(f,"note",500);if(approved){if(f.get("confirmed")!=="on")throw Error("Konfirmasi pemeriksaan bukti dan mutasi rekening.");await paymentProofUrl(proof);}await rpc("verify_manual_payment_proof",{p_proof_id:proof,p_approved:approved,p_note:note});return "/admin/payments?saved=1";});}
@@ -35,3 +35,6 @@ export async function saveSupplier(f){await perform("/admin/operations",async()=
 
 export async function publishLanding(f){await perform("/admin/cms",async()=>{await requireAdmin();await rpc("kkmp_cms_publish_v1",{p_revision_id:id(f.get("revision"))});return "/admin/cms?published=1";});}
 export async function unpublishLanding(){await perform("/admin/cms",async()=>{await requireAdmin();await rpc("kkmp_cms_unpublish_v1");return "/admin/cms?unpublished=1";});}
+
+export async function addCmsMedia(f){await perform("/admin/cms",async()=>{await uploadCmsImage(f.get("file"),required(f,"alt",200));return "/admin/cms?media=1";});}
+export async function saveProductImage(f){await perform("/admin/products",async()=>{const store=id(f.get("store"));await uploadProductImage({store,product:id(f.get("product")),image:f.get("image")?id(f.get("image")):null,file:f.get("file")});return "/admin/products?store="+store+"&saved=1";});}

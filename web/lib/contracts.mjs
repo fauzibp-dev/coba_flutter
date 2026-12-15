@@ -3,7 +3,7 @@ export const isAllowed = (id, list) => typeof id === "string" && uuid.test(id) &
 export const landingKey = "kkmp_web_landing_v1";
 export const defaults = {eyebrow:"Koperasi Merah Putih · Kerten",title:"Bersama membangun ekonomi warga.",description:"Platform koperasi digital yang menghubungkan kebutuhan sehari-hari dengan layanan dan operasional koperasi.",about:"KKMP Kerten mengembangkan layanan koperasi yang terintegrasi melalui Android dan web.",vision:"Ekonomi warga yang mandiri, inklusif, dan berkelanjutan.",contact:"Kerten, Laweyan, Surakarta",mission:"Mendukung kegiatan ekonomi warga melalui layanan koperasi.",services:"Informasi produk, belanja kebutuhan sehari-hari, dan layanan anggota.",hours:"Hubungi pengurus untuk informasi jam layanan."};
 export function landing(value) {
-  return Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,typeof value?.[k]==="string" ? value[k].slice(0,2000):v]));
+  return {...Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,typeof value?.[k]==="string" ? value[k].slice(0,2000):v])),history:String(value?.history||""),seoTitle:String(value?.seoTitle||""),seoDescription:String(value?.seoDescription||""),heroImage:String(value?.heroImage||""),organization:Array.isArray(value?.organization)?value.organization:[],gallery:Array.isArray(value?.gallery)?value.gallery:[],news:Array.isArray(value?.news)?value.news:[]};
 }
 export function id(value) {if(typeof value!=="string"||!uuid.test(value))throw Error("ID tidak valid.");return value;}
 export function quantity(value){const n=Number(value);if(!Number.isInteger(n)||n<0||n>999)throw Error("Jumlah tidak valid.");return n;}

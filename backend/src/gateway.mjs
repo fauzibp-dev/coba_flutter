@@ -18,7 +18,7 @@ const appTables = new Set([
   'store_members', 'store_settings', 'suppliers', 'vouchers', 'wishlists',
 ]);
 const appRpcs = new Set([
-  'kkmp_po_create_v1', 'kkmp_po_add_item_v1', 'kkmp_po_order_v1', 'kkmp_po_receive_v2', 'kkmp_stocktake_create_v2', 'kkmp_stocktake_count_v2', 'kkmp_stocktake_cancel_v2', 'kkmp_stocktake_complete_v2',
+  'kkmp_catalog_save_v1', 'kkmp_po_create_v1', 'kkmp_po_add_item_v1', 'kkmp_po_order_v1', 'kkmp_po_receive_v2', 'kkmp_stocktake_create_v2', 'kkmp_stocktake_count_v2', 'kkmp_stocktake_cancel_v2', 'kkmp_stocktake_complete_v2',
   'kkmp_finance_journal_v1',
   'kkmp_warehouse_products_v1',
   'kkmp_cms_save_v1','kkmp_cms_admin_v1','kkmp_cms_publish_v1','kkmp_cms_unpublish_v1','kkmp_cms_public_v1','kkmp_web_catalog_v1',

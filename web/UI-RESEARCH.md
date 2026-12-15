@@ -10,3 +10,6 @@
 
 ## Mitigation in migration 007 (QA only)
 Original public cost column must remain null; private product_costs and cost_audit store real HPP; POS RPCs read and write private values and warehouse RPC is staff-scoped. Migration aborts if historical non-null cost or public legacy draft exists; no destructive data conversion. Flutter V2 warehouse repository uses new RPC and no default zero. Restrict legacy CMS draft read to Super Admin. Active staging/Android still need coordinated migration/gateway/APK release, negative gateway tests, broader grant/RLS review.
+
+## UI iteration — modern institutional commerce
+Redesigned header/mobile navigation, red editorial hero with existing brand and optional CMS photo, section shortcuts, structured footer, category chips, product quantity/variant selector with displayed subtotal, grouped sticky admin sidebar, POS cash shortcuts and change display. Referenced Carbon table/search guidance and GOV.UK keyboard-operable disclosure guidance. No external graphic or font dependency added, no fictional photos or organizational content. Existing server actions and authorization unchanged; UI stock display is advisory and backend validation remains authoritative. Browser/mobile visual, keyboard and screen-reader UAT still required. No deployment in this change.

@@ -1,0 +1,4 @@
+"use client";
+import Link from "next/link";
+import {useState,useEffect,useId} from "react";
+export function Navigation({links,path}){const [open,setOpen]=useState(false),menuId=useId();useEffect(()=>{setOpen(false);},[path]);return <div className="navigation" onKeyDown={e=>{if(e.key==="Escape")setOpen(false)}}><button className="menu-toggle quiet" type="button" aria-expanded={open} aria-controls={menuId} onClick={()=>setOpen(x=>!x)}>{open?"Tutup":"Menu"} <span aria-hidden="true">{open?"×":"☰"}</span></button><nav id={menuId} className={open?"navlinks open":"navlinks"} aria-label="Navigasi utama">{links.map(([url,label])=>{const active=url==="/"?path==="":!url.includes("#")&&(path===url.slice(1)||path.startsWith(url.slice(1)+"/"));return <Link key={url} href={url} aria-current={active?"page":undefined} onClick={()=>setOpen(false)}>{label}</Link>})}</nav></div>;}

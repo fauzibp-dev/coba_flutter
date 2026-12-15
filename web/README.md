@@ -34,3 +34,5 @@ Arsitektur Android + web: satu Auth/Gateway/Data API, diagram di handbook. Comme
 
 ## V2 development (not deployed)
 See [audit and release gates](AUDIT-V2.md). The development branch has automatic Git deployments disabled via `web/vercel.json`. Run locally and GitHub Actions; deploy once after release review. Added red/white institutional design, catalog pagination/detail, CMS mission/services/hours, supplier create/edit and pending form controls. Existing allowlist remains mandatory. No production migration or data write.
+
+V2 follow-up adds a private proof viewer for order owners and permitted staff via `/api/payment-proofs/[id]`: RLS lookup, validated object path, gateway sign, Supabase fallback, no-store. Approval and upload remain on Android until web E2E and payment validation.

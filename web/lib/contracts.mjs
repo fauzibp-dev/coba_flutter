@@ -21,3 +21,10 @@ export function catalogFilters(search={}) {
  const n=Number(search.page),page=Number.isSafeInteger(n)?Math.max(1,Math.min(n,1000)):1;
  return {term,cat,page,params:{status:"eq.active",order:"created_at.desc,id.asc",limit:"25",offset:String((page-1)*24),...(term?{name:"ilike.*"+term+"*"}:{}),...(cat?{category_id:"eq."+cat}:{})}};
 }
+
+export function paymentProofKey(path,user,order){
+ if(typeof path!=="string"||!uuid.test(user)||!uuid.test(order))throw Error("Berkas tidak valid.");
+ const parts=path.split("/");if(parts.length!==3||parts[0].toLowerCase()!==user.toLowerCase()||parts[1].toLowerCase()!==order.toLowerCase()||!/^[a-z0-9_-]+\.(jpe?g|png|webp|pdf)$/i.test(parts[2]))throw Error("Berkas tidak valid.");
+ return parts.map(encodeURIComponent).join("/");
+}
+export function secureMediaUrl(value){const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||!u.hostname)throw Error("Tautan berkas tidak valid.");return u.href;}

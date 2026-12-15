@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { isAllowed, query, landingKey, landing } from "./contracts.mjs";
+import { isAllowed, query, landingKey, landing, id, paymentProofKey, secureMediaUrl } from "./contracts.mjs";
 const cookieName="kkmp_session";
 function config(){
  const auth=process.env.KKMP_AUTH_URL, key=process.env.KKMP_AUTH_KEY, gateway=process.env.KKMP_API_URL;
@@ -46,3 +46,21 @@ export const roles=cache(async()=>{
 export async function requireAdmin(){const r=await roles();if(!r.superAdmin)throw Error("Hanya Super Admin.");return r;}
 export async function requireStaff(store){const r=await roles();if(!r.superAdmin&&!r.members.some(m=>m.store_id===store))throw Error("Akses toko ditolak.");return r;}
 export async function getLanding(){const rows=await api(query("app_settings",{select:"value",key:"eq."+landingKey,limit:"1"}));return landing(rows?.[0]?.value);}
+
+// Fetch proof path via RLS, then let gateway re-check resource-level permissions.
+// No file URL or storage credentials are returned to the page.
+export async function paymentProofUrl(proofId){
+ const user=await session();if(!user)throw Error("Silakan masuk.");
+ const rows=await api(query("manual_payment_proofs",{select:"id,order_id,user_id,proof_path",id:"eq."+id(proofId),limit:"1"}));const proof=rows?.[0];if(!proof)throw Error("Berkas tidak ditemukan atau akses ditolak.");
+ const keyPath=paymentProofKey(proof.proof_path,proof.user_id,proof.order_id);const {gateway,auth,key}=config();
+ const headers={authorization:"Bearer "+user.token};
+ const res=await fetch(gateway+"/media/v1/sign/payment-proofs/"+keyPath,{headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+ if(res.ok){const body=await res.json();return secureMediaUrl(body.url);}
+ if(res.status!==404)throw Error("Berkas tidak dapat dibuka.");
+ const error=await res.json().catch(()=>null);if(error?.code!=="LEGACY_MEDIA")throw Error("Berkas tidak ditemukan.");
+ const legacy=await request(auth+"/storage/v1/object/sign/payment-proofs/"+keyPath,{method:"POST",headers:{...headers,apikey:key,"content-type":"application/json"},body:JSON.stringify({expiresIn:900})});
+ const signed=legacy?.signedURL??legacy?.signedUrl;if(typeof signed!=="string")throw Error("Berkas tidak tersedia.");
+ // Supabase Storage returns /object/sign/...; keep fallback on the configured Auth origin.
+ const base=new URL(auth);const url=new URL(signed.startsWith("/object/")?"/storage/v1"+signed:signed,base);if(url.origin!==base.origin||!url.pathname.startsWith("/storage/v1/object/sign/payment-proofs/"))throw Error("Tautan berkas tidak valid.");
+ return secureMediaUrl(url.href);
+}

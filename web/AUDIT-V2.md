@@ -7,7 +7,7 @@ Baseline deployed Vercel: 8192198800e4c1f94037609d03dd05fb7aeff8d2 (READY), bran
 | P0 | Website must stay internal until SMTP, UAT-036, APK checkout, and reconciliation are proven | Existing UUID allowlist and noindex remain; no public flag yet. Separate Vercel target from DB cutover. |
 | P0 | Session only one hour, no refresh/reset/callback; auth denial and outage look alike | Implement secure refresh with rotation, logout/revocation, verified redirects and negative E2E. No credentials in browser or repo. |
 | P0 | RLS and RPC are authoritative; UI role is not authorization | Read-only audit confirms staff roles owner/admin/staff; suppliers and PO/stocktake use RLS; payment proof owner/store staff policy. Run customer/staff cross-store and anonymous tests, including direct gateway access. |
-| P0 | Payment proof displayed only as metadata | Do not enable approval without private media read, MIME/size constraints and verified proof. Gateway media sign exists; legacy fallback and upload/submit need E2E. |
+| P0 | Payment proof displayed only as metadata | V2 implements private read by proof ID through RLS, gateway resource authorization and legacy fallback; signed URL temporary, no-store. Approval remains disabled in UI; upload/submit and signed-file E2E still required. Existing payment mutation requires additional review before enabling in web. |
 | P0 | Checkout quote & retry require concurrency testing | Existing create_checkout_v2 RPC unchanged; pending submit protection added; validate retry same UUID, cart update from Android, stale quote, oversell, canceled order and stock release. |
 | P1 | Green generic template; weak hierarchy; huge login tagline | Red/white institutional layout; restrained typography, product detail, status & navigation, accessible focus, sidebar, responsive screens. Illustration explicitly not actual photograph; replace with approved real asset. |
 | P1 | Search limited to newest 100 | Server-side search & category before page limit, stable sort, 24 items + lookahead. Test real gateway filters. |
@@ -31,3 +31,5 @@ This branch includes web/vercel.json with git.deploymentEnabled=false to prevent
 - Supplier: create and edit own store, attempt foreign store and mismatched supplier id; verify Android reads same row; test with disposable data only.
 - Orders/checkout: pending button, single request id, duplicate request, wrong role, failed payment; confirm database records and rollback.
 - No public access until feature and RLS review. Need actual approved photos/logo and real content from cooperative management.
+
+Private payment proof tests: own proof succeeds, other customer/store fails, missing/legacy paths handled without exposing keys, signed URL expires. No payment approval is exposed in v0.2 UI. The signed URL is bearer access for its lifetime; never log or share it.

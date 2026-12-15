@@ -6,3 +6,5 @@
 - QA SQL fixtures were rolled back; they are not real payments. Browser/device tests, genuine storage uploads, concurrency/load checks and cross-store role matrix still required. Auth reset/SMTP, account lifecycle and public-site content/photo approval remain outstanding.
 - One pre-existing active stocktake was preserved; resolve before production migration. Migration 007 intentionally rejects non-null legacy HPP or public drafts. Verify fresh production snapshot and compatibility before any migration.
 - Vercel automatic deployments disabled on V2. No public launch or migration of live databases approved yet.
+
+- 014: category create/edit and variant metadata forms now available, guarded by store-manager RPC, request UUID, and stock/reservation checks. Product-level cost remains shared across variants; historical Android stock editing contracts and concurrent checkout/variant state transitions require coordinated UAT. No destructive deletion or automatic stock transfer. CMS/photos/SEO implemented; storage and real gateway UAT remain outstanding.

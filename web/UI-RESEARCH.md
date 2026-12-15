@@ -1,0 +1,9 @@
+# UI research and asset provenance — 15 Dec 2026
+- Institutional reference: https://simkopdes.go.id/ (official ministry portal; search-index evidence; full page inaccessible to research tool). Do not represent this internship preview as the official national portal.
+- Dashboard reference: https://docs.tabler.io/ui/getting-started and https://docs.tabler.io/ui/layout/page-layouts. Compact navigation, table hierarchy, restrained palette, responsive forms. No wholesale template copy.
+- Original Android asset: assets/branding/kkmp_kerten_logo.png (blob bbbcbc1a741757d5dc91259cfb496a62bff1dd36), copied byte-for-byte to web/public/branding/kkmp-kerten.png. Existing local identity; confirm permission before public launch.
+- Actual SVGs: https://github.com/tabler/tabler-icons/tree/e38c1c2c9bce814509e68e0da4c02e1438d9231c/icons/outline, MIT license in public/icons/LICENSE.
+- Existing catalog photos are displayed from product_images. Do not use stock photos as documentation of Kerten. Unsplash reference https://unsplash.com/license; candidate photo https://unsplash.com/photos/a-produce-section-of-a-grocery-store-filled-with-fruits-and-vegetables-OyRjW9n_p4s not used. Approved real facility/activity/team photos still needed.
+- **Critical existing backend finding:** anon has SELECT on public.products including cost_price; authenticated customer role also has broad SELECT. This predates V2. Do not enter actual HPP in active backend or enable public launch until HPP is private or role-safe projections/RPC implemented and Android contracts audited. New UI is not a security fix. 
+- Accounting reference: https://jdih.kop.go.id/doc/detail/doc-1136-v_peraturan (Permenkop 2/2024); reporting policies must be verified by management/accountant before formal statements.
+- Visual/keyboard/browser UAT not yet performed. CI does not prove visual quality.

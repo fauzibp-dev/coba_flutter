@@ -42,3 +42,6 @@ Lihat [POS dan pembukuan](POS-BOOKKEEPING.md). Membutuhkan migrasi 004_pos_bookk
 
 ## Rekonsiliasi multi-kanal
 `/admin/finance` memakai RPC 005 untuk POS dan marketplace bersama, hanya manager. Lihat FINANCE-INTEGRATION.md. Ini bukan laporan akuntansi final dan tidak memposting jurnal marketplace.
+
+## UI assets
+Original Android logo and pinned Tabler SVGs are included locally. See [UI research and release blockers](UI-RESEARCH.md). No public release yet.

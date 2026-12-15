@@ -232,12 +232,9 @@ class AdminOperationsRepository {
 
   Future<List<Map<String, dynamic>>> warehouseProducts() async {
     final storeId = await _storeId();
-    return _maps(await db
-        .from('products')
-        .select('id,name,sku,cost_price,product_variants(id,name,sku)')
-        .eq('store_id', storeId)
-        .neq('status', 'archived')
-        .order('name'));
+    return _maps(await db.rpc('kkmp_warehouse_products_v1', params: {
+      'p_store_id': storeId,
+    }));
   }
 
   Future<String> createPurchaseOrder({

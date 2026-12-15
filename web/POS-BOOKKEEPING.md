@@ -14,3 +14,6 @@ Buka shift dan isi kas awal; pencarian/barcode/varian; input kuantitas; bayar tu
 
 ## Ketentuan integrasi keuangan
 Pembukuan akhir wajib mencakup marketplace Android/web, bukan POS saja. Lihat [arsitektur pembukuan terpadu](FINANCE-INTEGRATION.md). Migrasi 005 dan halaman rekonsiliasi memberikan ringkasan multi-kanal baca-saja; jurnal marketplace dan buku besar terpusat belum selesai.
+
+## HPP privacy (migration 007)
+HPP now resides in private kkmp_pos.product_costs; legacy products.cost_price is constrained NULL. Manager cost changes are audited in private cost_audit, no amounts in shared audit_logs. Authorized warehouse RPC provides input cost, Android V2 uses it. Prior installations with real legacy cost require reviewed data migration. No costs were entered in active backend.

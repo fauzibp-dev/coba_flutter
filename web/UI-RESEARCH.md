@@ -7,3 +7,6 @@
 - **Critical existing backend finding:** anon has SELECT on public.products including cost_price; authenticated customer role also has broad SELECT. This predates V2. Do not enter actual HPP in active backend or enable public launch until HPP is private or role-safe projections/RPC implemented and Android contracts audited. New UI is not a security fix. 
 - Accounting reference: https://jdih.kop.go.id/doc/detail/doc-1136-v_peraturan (Permenkop 2/2024); reporting policies must be verified by management/accountant before formal statements.
 - Visual/keyboard/browser UAT not yet performed. CI does not prove visual quality.
+
+## Mitigation in migration 007 (QA only)
+Original public cost column must remain null; private product_costs and cost_audit store real HPP; POS RPCs read and write private values and warehouse RPC is staff-scoped. Migration aborts if historical non-null cost or public legacy draft exists; no destructive data conversion. Flutter V2 warehouse repository uses new RPC and no default zero. Restrict legacy CMS draft read to Super Admin. Active staging/Android still need coordinated migration/gateway/APK release, negative gateway tests, broader grant/RLS review.

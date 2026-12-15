@@ -206,7 +206,7 @@ class _PurchaseOrderDetailScreenState extends State<PurchaseOrderDetailScreen> {
     String? variantId;
     final qty = TextEditingController(text: '1');
     final cost = TextEditingController(
-      text: ((products.first['cost_price'] ?? 0) as num).toInt().toString(),
+      text: products.first['cost_price']?.toString() ?? '',
     );
     final ok = await showDialog<bool>(
       context: context,
@@ -235,7 +235,7 @@ class _PurchaseOrderDetailScreenState extends State<PurchaseOrderDetailScreen> {
                       productId = v ?? productId;
                       variantId = null;
                       final next = products.firstWhere((p) => p['id'].toString() == productId);
-                      cost.text = ((next['cost_price'] ?? 0) as num).toInt().toString();
+                      cost.text = next['cost_price']?.toString() ?? '';
                     }),
                   ),
                   if (variants.isNotEmpty) ...[

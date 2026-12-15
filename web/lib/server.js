@@ -45,7 +45,7 @@ export const roles=cache(async()=>{
 });
 export async function requireAdmin(){const r=await roles();if(!r.superAdmin)throw Error("Hanya Super Admin.");return r;}
 export async function requireStaff(store){const r=await roles();if(!r.superAdmin&&!r.members.some(m=>m.store_id===store))throw Error("Akses toko ditolak.");return r;}
-export async function getLanding(){const rows=await api(query("app_settings",{select:"value",key:"eq."+landingKey,limit:"1"}));return landing(rows?.[0]?.value);}
+export async function getLanding(){const r=await roles();if(!r.superAdmin){const published=await publicRpc("kkmp_cms_public_v1").catch(()=>null);return landing(published);}const rows=await api(query("app_settings",{select:"value",key:"eq."+landingKey,limit:"1"}));return landing(rows?.[0]?.value);}
 
 // Fetch proof path via RLS, then let gateway re-check resource-level permissions.
 // No file URL or storage credentials are returned to the page.

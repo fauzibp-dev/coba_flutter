@@ -50,3 +50,5 @@ Original Android logo and pinned Tabler SVGs are included locally. See [UI resea
 Migration 006 adds private revision history, explicit publish/unpublish and safe anonymous catalog DTO. Public route requires both a published revision and KKMP_PUBLIC_SITE_ENABLED=true. Keep false until release/security review. No registration/allowlist bypass. Existing legacy gateway cost_price exposure remains a blocker; see UI-RESEARCH.md.
 
 Migration 007 hardens HPP confidentiality and draft RLS; QA only. It intentionally aborts if any legacy HPP exists; the coordinated Flutter V2 warehouse RPC change requires the updated gateway. Do not release mobile or web independently before verifying compatibility.
+
+Migration 008 implements central cross-channel journal for POS, newly tracked marketplace payments/completion and purchase receipts; existing marketplace history not auto-posted. Refund/settlement/legacy exceptions visible in /admin/finance; not final financial statements. QA only.

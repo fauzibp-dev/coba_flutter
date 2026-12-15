@@ -18,6 +18,7 @@ const appTables = new Set([
   'store_members', 'store_settings', 'suppliers', 'vouchers', 'wishlists',
 ]);
 const appRpcs = new Set([
+  'kkmp_finance_journal_v1',
   'kkmp_warehouse_products_v1',
   'kkmp_cms_save_v1','kkmp_cms_admin_v1','kkmp_cms_publish_v1','kkmp_cms_unpublish_v1','kkmp_cms_public_v1','kkmp_web_catalog_v1',
   'kkmp_finance_reconciliation_v1',

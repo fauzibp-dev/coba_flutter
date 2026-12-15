@@ -31,3 +31,6 @@ Import repo fauzibp-dev/coba_flutter; gunakan codex/kkmp-web sebagai branch prev
 
 ## Pemetaan topik magang
 Arsitektur Android + web: satu Auth/Gateway/Data API, diagram di handbook. Commerce: cart, alamat, quote, checkout, order. Back-office: produk, pesanan, stok, pemasok, pengadaan, pembayaran. RBAC: pemeriksaan sesi + RLS + RPC, audit. Bukti: PR, CI, SQL read-only, UAT lintas klien; pisahkan hasil implementasi dan hasil tes.
+
+## V2 development (not deployed)
+See [audit and release gates](AUDIT-V2.md). The development branch has automatic Git deployments disabled via `web/vercel.json`. Run locally and GitHub Actions; deploy once after release review. Added red/white institutional design, catalog pagination/detail, CMS mission/services/hours, supplier create/edit and pending form controls. Existing allowlist remains mandatory. No production migration or data write.

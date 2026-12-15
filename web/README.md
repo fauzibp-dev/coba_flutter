@@ -39,3 +39,6 @@ V2 follow-up adds a private proof viewer for order owners and permitted staff vi
 
 ## POS internal (kode pengembangan)
 Lihat [POS dan pembukuan](POS-BOOKKEEPING.md). Membutuhkan migrasi 004_pos_bookkeeping.sql dan gateway baru pada lingkungan uji terpisah. Jangan memakai backend live untuk transaksi POS sampai release gate terpenuhi.
+
+## Rekonsiliasi multi-kanal
+`/admin/finance` memakai RPC 005 untuk POS dan marketplace bersama, hanya manager. Lihat FINANCE-INTEGRATION.md. Ini bukan laporan akuntansi final dan tidak memposting jurnal marketplace.

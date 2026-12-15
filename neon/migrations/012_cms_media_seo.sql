@@ -18,7 +18,7 @@ BEGIN
  FOREACH k IN ARRAY ARRAY['eyebrow','title','description','about','vision','mission','services','contact','hours'] LOOP
  IF jsonb_typeof(p_content->k) IS DISTINCT FROM 'string' THEN RAISE EXCEPTION 'Missing field %',k;END IF;v:=trim(p_content->>k);IF length(v)<1 OR length(v)>2000 THEN RAISE EXCEPTION 'Invalid field %',k;END IF;result:=result||jsonb_build_object(k,v);END LOOP;
  FOREACH k IN ARRAY ARRAY['history','seoTitle','seoDescription'] LOOP
- v:=trim(coalesce(p_content->>k,''));IF length(v)>CASE k WHEN 'history' THEN 4000 WHEN 'seoTitle' THEN 100 ELSE 250 END THEN RAISE EXCEPTION 'Invalid field %',k;END IF;result:=result||jsonb_build_object(k,v);END LOOP;
+ v:=trim(coalesce(p_content->>k,''));IF length(v)>(CASE k WHEN 'history' THEN 4000 WHEN 'seoTitle' THEN 100 ELSE 250 END) THEN RAISE EXCEPTION 'Invalid field %',k;END IF;result:=result||jsonb_build_object(k,v);END LOOP;
  result:=result||jsonb_build_object('heroImage',kkmp_cms.media_ref(p_content->>'heroImage'));
  FOREACH section IN ARRAY ARRAY['organization','gallery','news'] LOOP
  entries:=coalesce(p_content->section,'[]'::jsonb);IF jsonb_typeof(entries) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Invalid section';END IF;IF jsonb_array_length(entries)>30 THEN RAISE EXCEPTION 'Too many entries';END IF;cleaned:='[]';

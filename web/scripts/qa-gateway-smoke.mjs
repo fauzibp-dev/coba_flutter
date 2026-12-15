@@ -1,0 +1,12 @@
+// Read-only release gate. No secrets, no writes, no deployments.
+import assert from "node:assert/strict";
+const base=new URL(process.env.KKMP_QA_GATEWAY||"https://br-square-butterfly-bih1pxdn-kkmpgateway.compute.c-5.ap-southeast-1.aws.neon.tech");
+assert.equal(base.protocol,"https:");assert.equal(base.hostname,"br-square-butterfly-bih1pxdn-kkmpgateway.compute.c-5.ap-southeast-1.aws.neon.tech","Only the isolated QA endpoint is permitted");
+async function request(path,body){return fetch(new URL(path,base),{method:body===undefined?"GET":"POST",headers:{"content-type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:"error",signal:AbortSignal.timeout(20000)});}
+const health=await request("/kkmp/health");assert.equal(health.status,200,"QA gateway health");const state=await health.json();assert.equal(state.database,"ready");assert.equal(state.storage,true);
+const catalog=await request("/rest/v1/rpc/kkmp_web_catalog_v1",{p_page:1});assert.equal(catalog.status,200,"V2 catalog RPC not deployed or unavailable");const rows=await catalog.json();assert.ok(Array.isArray(rows));for(const p of rows){assert.ok(!Object.hasOwn(p,"cost_price"),"Public HPP exposure");assert.ok(!Object.hasOwn(p,"unit_cost"));}
+const cms=await request("/rest/v1/rpc/kkmp_cms_public_v1",{});assert.equal(cms.status,200,"CMS RPC unavailable");
+const blocked=await request("/rest/v1/rpc/kkmp_cms_media_list_v1",{});assert.ok([401,403].includes(blocked.status),"Anonymous media list must be denied");
+const finance=await request("/rest/v1/rpc/kkmp_finance_journal_v1",{p_store_id:"00000000-0000-4000-8000-000000000000",p_from:"2026-01-01",p_to:"2026-01-01"});assert.ok([401,403].includes(finance.status),"Anonymous finance must be denied");
+const urls=[...new Set(rows.flatMap(p=>(p.product_images||[]).map(i=>i.image_url)))];for(const url of urls){const u=new URL(url);assert.equal(u.protocol,"https:");assert.ok(!u.username&&!u.password);assert.ok(u.hostname.endsWith(".neon.tech"),"Unexpected image host; review before testing");const response=await fetch(u,{redirect:"error",signal:AbortSignal.timeout(15000)});assert.ok(response.ok,"Product image unavailable");assert.ok(response.headers.get("content-type")?.startsWith("image/"),"Product image has unexpected content type");await response.body?.cancel();}
+console.log(JSON.stringify({status:"PASS",catalogProducts:rows.length,verifiedImages:urls.length,anonymousAccess:"denied for private RPCs"}));

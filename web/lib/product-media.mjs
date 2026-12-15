@@ -1,0 +1,2 @@
+// All catalog surfaces consume the shared product_images DTO. No synthetic images.
+export function productImageUrls(product){const items=Array.isArray(product?.product_images)?product.product_images:[];const urls=[];for(const im of [...items].sort((a,b)=>Number(Boolean(b?.is_primary))-Number(Boolean(a?.is_primary))||Number(a?.sort_order||0)-Number(b?.sort_order||0))){try{const u=new URL(im?.image_url);if(u.protocol==="https:"&&!u.username&&!u.password&&!urls.includes(u.href))urls.push(u.href);}catch{}}return urls;}

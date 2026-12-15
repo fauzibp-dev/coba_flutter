@@ -10,7 +10,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test"
+    "test": "node --test",
+    "qa:gateway": "node scripts/qa-gateway-smoke.mjs"
   },
   "dependencies": {
     "next": "16.5.1",

@@ -52,3 +52,5 @@ Migration 006 adds private revision history, explicit publish/unpublish and safe
 Migration 007 hardens HPP confidentiality and draft RLS; QA only. It intentionally aborts if any legacy HPP exists; the coordinated Flutter V2 warehouse RPC change requires the updated gateway. Do not release mobile or web independently before verifying compatibility.
 
 Migration 008 implements central cross-channel journal for POS, newly tracked marketplace payments/completion and purchase receipts; existing marketplace history not auto-posted. Refund/settlement/legacy exceptions visible in /admin/finance; not final financial statements. QA only.
+
+Migration 009 hardens manual proof submission/review and blocks direct manual payment status bypass. Web accepts JPG/PNG/WebP/PDF ≤3 MiB with byte signature check; proof stays private, approval requires matching amount, accessible file, human confirmation and note. Actual object-storage upload/read and bank reconciliation UAT remain mandatory. Failed upload-after-write may leave orphan file; implement retention cleanup before release.

@@ -1,5 +1,6 @@
 export default {
   poweredByHeader: false,
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   images: { unoptimized: true },
   async headers() {
     return [{source:"/:path*",headers:[

@@ -1,4 +1,6 @@
 import "server-only";
+import {randomUUID} from "node:crypto";
+import {proofType,MAX_PROOF_BYTES} from "./payment-proof.mjs";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { isAllowed, query, landingKey, landing, id, paymentProofKey, secureMediaUrl } from "./contracts.mjs";
@@ -69,3 +71,5 @@ export const publicSiteEnabled=()=>process.env.KKMP_PUBLIC_SITE_ENABLED==="true"
 export async function publicRpc(name,body={}){if(!["kkmp_cms_public_v1","kkmp_web_catalog_v1"].includes(name))throw Error("Invalid public route");const {gateway}=config();return request(gateway+"/rest/v1/rpc/"+name,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});}
 export async function getPublicLanding(){if(!publicSiteEnabled())return null;const content=await publicRpc("kkmp_cms_public_v1");return content&&typeof content==="object"?landing(content):null;}
 export async function publicCategories(){const {gateway}=config();return request(gateway+"/rest/v1/"+query("categories",{select:"id,name",is_active:"eq.true",order:"sort_order,name"}));}
+
+export async function uploadPaymentProof({orderId,file,amount,bank,payer}){const u=await session();if(!u)throw Error("Silakan masuk.");const order=(await api(query("orders",{select:"id,user_id,status,payment_status,payment_method",id:"eq."+id(orderId),user_id:"eq."+u.id,limit:"1"})))?.[0];if(!order||order.payment_method!=="manual_transfer"||order.payment_status!=="pending"||order.status!=="pending_payment")throw Error("Pesanan tidak dapat menerima bukti.");if(!file||typeof file.arrayBuffer!=="function"||file.size>MAX_PROOF_BYTES||file.size<8)throw Error("Pilih bukti maksimal 3 MB.");const bytes=new Uint8Array(await file.arrayBuffer());const type=proofType(bytes,file.type);const path=u.id+"/"+order.id+"/"+randomUUID()+"."+type.ext;const {gateway}=config();await request(gateway+"/media/v1/object/payment-proofs/"+paymentProofKey(path,u.id,order.id),{method:"PUT",headers:{authorization:"Bearer "+u.token,"content-type":type.mime},body:bytes});return rpc("submit_manual_payment_proof",{p_order_id:order.id,p_proof_path:path,p_bank_name:bank||null,p_payer_name:payer||null,p_amount:amount});}

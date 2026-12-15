@@ -1,8 +1,9 @@
 "use server";
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
-import {api,rpc,session,signIn,signOut,requireAdmin,requireStaff} from "../lib/server.js";
+import {api,rpc,session,signIn,signOut,requireAdmin,requireStaff,paymentProofUrl,uploadPaymentProof} from "../lib/server.js";
 import {id,quantity,choice,query,landingKey,defaults,shippingMethods,paymentMethods,orderStatuses} from "../lib/contracts.mjs";
+import {amount} from "../lib/pos.mjs";
 const field=(f,k,max=2000)=>String(f.get(k)||"").trim().slice(0,max);
 function required(f,k,max=2000){const x=field(f,k,max);if(!x)throw Error("Lengkapi kolom wajib.");return x;}
 async function perform(path,fn){
@@ -25,8 +26,8 @@ export async function checkout(f){await perform("/cart",async()=>{const args={p_
 export async function saveLanding(f){await perform("/admin/cms",async()=>{await requireAdmin();const value=Object.fromEntries(Object.keys(defaults).map(k=>[k,required(f,k,2000)]));await rpc("kkmp_cms_save_v1",{p_content:value});return "/admin/cms?saved=1";});}
 export async function setOrder(f){await perform("/admin/orders",async()=>{await requireStaff(id(f.get("store")));await rpc("admin_update_order_status",{p_order_id:id(f.get("order")),p_status:choice(f.get("status"),orderStatuses),p_note:field(f,"note",500)||null});});}
 export async function saveProduct(f){await perform("/admin/products",async()=>{await requireAdmin();const price=Number(f.get("price"));if(!Number.isFinite(price)||price<0)throw Error("Harga tidak valid.");await rpc("superadmin_save_product",{p_product_id:f.get("product")?id(f.get("product")):null,p_store_id:id(f.get("store")),p_name:required(f,"name",200),p_description:field(f,"description",2000),p_price:price,p_compare_at_price:null,p_category_id:f.get("category")?id(f.get("category")):null,p_sku:field(f,"sku",100)||null,p_stock:quantity(f.get("stock")),p_status:choice(f.get("status"),["active","draft","archived"]),p_featured:f.get("featured")==="on",p_stock_reason:"Web internal"});});}
-export async function verifyPayment(f){await perform("/admin/payments",async()=>{await requireStaff(id(f.get("store")));await rpc("verify_manual_payment_proof",{p_proof_id:id(f.get("proof")),p_approved:choice(f.get("decision"),["approve","reject"])==="approve",p_note:field(f,"note",500)||null});});}
-
+export async function verifyPayment(f){await perform("/admin/payments",async()=>{await requireStaff(id(f.get("store")));const proof=id(f.get("proof")),approved=choice(f.get("decision"),["approve","reject"])==="approve",note=required(f,"note",500);if(approved){if(f.get("confirmed")!=="on")throw Error("Konfirmasi pemeriksaan bukti dan mutasi rekening.");await paymentProofUrl(proof);}await rpc("verify_manual_payment_proof",{p_proof_id:proof,p_approved:approved,p_note:note});return "/admin/payments?saved=1";});}
+export async function uploadProof(f){await perform("/orders",async()=>{await uploadPaymentProof({orderId:id(f.get("order")),file:f.get("file"),amount:amount(String(f.get("amount")||""),true),bank:field(f,"bank",120),payer:field(f,"payer",120)});return "/orders?proof=1";});}
 export async function setMembership(f){await perform("/admin/users",async()=>{await requireAdmin();const u=await session();const target=id(f.get("user"));if(target===u.id)throw Error("Perubahan keanggotaan akun sendiri diblokir di web.");await rpc("superadmin_set_store_member",{p_user_id:target,p_store_id:id(f.get("store")),p_role:choice(f.get("role"),["owner","admin","staff"]),p_enabled:choice(f.get("enabled"),["yes","no"])==="yes"});});}
 export async function setPlatformRole(f){await perform("/admin/users",async()=>{await requireAdmin();const u=await session();const target=id(f.get("user"));if(target===u.id)throw Error("Perubahan hak Super Admin akun sendiri diblokir.");await rpc("superadmin_set_platform_admin",{p_user_id:target,p_enabled:choice(f.get("enabled"),["yes","no"])==="yes"});});}
 

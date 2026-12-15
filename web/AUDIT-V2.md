@@ -36,3 +36,6 @@ Private payment proof tests: own proof succeeds, other customer/store fails, mis
 
 ## POS / pembukuan
 Lihat POS-BOOKKEEPING.md. Audit staging: 62 tabel bisnis, tidak ada POS/shift/journal; tiga produk aktif HPP kosong. Fondasi baru private schema dan RPC, stok bersama; tidak boleh rilis sebelum UAT dan rekonsiliasi. Vercel tetap tidak deploy.
+
+## Manual proof update
+009 QA: strict proof path, unique retry, pending order and amount validation, reject duplicate pending, approval only matching pending payment, direct status bypass blocked. Web private upload/review implemented; storage E2E and actual reconciliation still not verified. File header checks are not malware scanning. Android and gateway require coordinated release.

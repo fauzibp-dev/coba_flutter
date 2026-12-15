@@ -33,3 +33,6 @@ This branch includes web/vercel.json with git.deploymentEnabled=false to prevent
 - No public access until feature and RLS review. Need actual approved photos/logo and real content from cooperative management.
 
 Private payment proof tests: own proof succeeds, other customer/store fails, missing/legacy paths handled without exposing keys, signed URL expires. No payment approval is exposed in v0.2 UI. The signed URL is bearer access for its lifetime; never log or share it.
+
+## POS / pembukuan
+Lihat POS-BOOKKEEPING.md. Audit staging: 62 tabel bisnis, tidak ada POS/shift/journal; tiga produk aktif HPP kosong. Fondasi baru private schema dan RPC, stok bersama; tidak boleh rilis sebelum UAT dan rekonsiliasi. Vercel tetap tidak deploy.

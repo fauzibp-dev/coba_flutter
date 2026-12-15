@@ -1,0 +1,4 @@
+import {id} from "./contracts.mjs";
+export function amount(v,positive=false){if((typeof v!=="number"&&typeof v!=="string")||String(v).trim()==="")throw Error("Nominal tidak valid");const n=Number(v);if(!Number.isFinite(n)||n<0||n>1e9||(positive&&n===0)||Math.abs(n*100-Math.round(n*100))>1e-5)throw Error("Nominal tidak valid");return n;}
+export function normalizeItems(items){if(!Array.isArray(items)||!items.length||items.length>100)throw Error("Keranjang tidak valid");const used=new Set();return items.map(x=>{const inv=id(x.inventory_id);const quantity=Number(x.quantity);if(used.has(inv)||!Number.isInteger(quantity)||quantity<1||quantity>999)throw Error("Item tidak valid");used.add(inv);return {inventory_id:inv,quantity};});}
+export const accounts={cash_drawer:"Kas laci",noncash_clearing:"Dana nontunai belum direkonsiliasi",sales:"Penjualan POS",inventory:"Persediaan",cogs:"Harga pokok penjualan",operating_expense:"Beban operasional"};

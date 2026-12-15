@@ -18,6 +18,7 @@ const appTables = new Set([
   'store_members', 'store_settings', 'suppliers', 'vouchers', 'wishlists',
 ]);
 const appRpcs = new Set([
+  'kkmp_cms_save_v1','kkmp_cms_admin_v1','kkmp_cms_publish_v1','kkmp_cms_unpublish_v1','kkmp_cms_public_v1','kkmp_web_catalog_v1',
   'kkmp_finance_reconciliation_v1',
   'kkmp_pos_catalog_v1', 'kkmp_pos_state_v1', 'kkmp_pos_open_v1', 'kkmp_pos_set_cost_v1', 'kkmp_pos_sale_v1', 'kkmp_pos_expense_v1', 'kkmp_pos_close_v1', 'kkmp_pos_receipt_v1', 'kkmp_pos_report_v1',
   'add_purchase_order_item', 'add_to_cart', 'admin_update_order_status',
@@ -202,7 +203,7 @@ export function createGateway({
     const session = await verifySession(request);
     if (!session) {
       const allowed = isRpc
-        ? name === 'search_products_v2' && request.method === 'POST'
+        ? ['search_products_v2','kkmp_cms_public_v1','kkmp_web_catalog_v1'].includes(name) && request.method === 'POST'
         : publicTables.has(name) && ['GET', 'HEAD'].includes(request.method);
       if (!allowed) throw new RequestError(401, 'Silakan masuk terlebih dahulu.');
     }

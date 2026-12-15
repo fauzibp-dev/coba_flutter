@@ -64,3 +64,8 @@ export async function paymentProofUrl(proofId){
  const base=new URL(auth);const url=new URL(signed.startsWith("/object/")?"/storage/v1"+signed:signed,base);if(url.origin!==base.origin||!url.pathname.startsWith("/storage/v1/object/sign/payment-proofs/"))throw Error("Tautan berkas tidak valid.");
  return secureMediaUrl(url.href);
 }
+
+export const publicSiteEnabled=()=>process.env.KKMP_PUBLIC_SITE_ENABLED==="true";
+export async function publicRpc(name,body={}){if(!["kkmp_cms_public_v1","kkmp_web_catalog_v1"].includes(name))throw Error("Invalid public route");const {gateway}=config();return request(gateway+"/rest/v1/rpc/"+name,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});}
+export async function getPublicLanding(){if(!publicSiteEnabled())return null;const content=await publicRpc("kkmp_cms_public_v1");return content&&typeof content==="object"?landing(content):null;}
+export async function publicCategories(){const {gateway}=config();return request(gateway+"/rest/v1/"+query("categories",{select:"id,name",is_active:"eq.true",order:"sort_order,name"}));}

@@ -45,3 +45,6 @@ Lihat [POS dan pembukuan](POS-BOOKKEEPING.md). Membutuhkan migrasi 004_pos_bookk
 
 ## UI assets
 Original Android logo and pinned Tabler SVGs are included locally. See [UI research and release blockers](UI-RESEARCH.md). No public release yet.
+
+## CMS revision / publication
+Migration 006 adds private revision history, explicit publish/unpublish and safe anonymous catalog DTO. Public route requires both a published revision and KKMP_PUBLIC_SITE_ENABLED=true. Keep false until release/security review. No registration/allowlist bypass. Existing legacy gateway cost_price exposure remains a blocker; see UI-RESEARCH.md.

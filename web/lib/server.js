@@ -1,78 +1,44 @@
 import "server-only";
-import {randomUUID} from "node:crypto";
-import {proofType,MAX_PROOF_BYTES} from "./payment-proof.mjs";
-import { cookies } from "next/headers";
-import { cache } from "react";
-import { isAllowed, query, landingKey, landing, id, paymentProofKey, secureMediaUrl } from "./contracts.mjs";
-const cookieName="kkmp_session";
-function config(){
- const auth=process.env.KKMP_AUTH_URL, key=process.env.KKMP_AUTH_KEY, gateway=process.env.KKMP_API_URL;
- if(!auth||!key||!gateway||![auth,gateway].every(x=>{try{return new URL(x).protocol==="https:"}catch{return false}}))throw Error("Konfigurasi server belum lengkap.");
- return {auth:auth.replace(/\/$/,""),gateway:gateway.replace(/\/$/,""),key};
-}
-async function request(url,options={}){
- const res=await fetch(url,{...options,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
- const body=await res.text();
- if(!res.ok)throw Error(res.status===401?"Sesi tidak valid. Masuk kembali.":res.status===403?"Akses ditolak.":"Permintaan gagal ("+res.status+"). Periksa input atau hubungi admin.");
- return body?JSON.parse(body):null;
-}
-export async function signIn(email,password){
- const {auth,key}=config();
- const data=await request(auth+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:key,"content-type":"application/json"},body:JSON.stringify({email,password})});
- if(!isAllowed(data?.user?.id,process.env.KKMP_ALLOWED_USER_IDS)||!data.access_token)throw Error("Akun tidak diizinkan untuk preview internal.");
- (await cookies()).set(cookieName,data.access_token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:Math.min(Number(data.expires_in)||3600,3600)});
-}
-export async function signOut(){
- // Do not revoke the other Android sessions. Only remove this browser's cookie.
- (await cookies()).delete(cookieName);
-}
-export const session=cache(async()=>{
- const token=(await cookies()).get(cookieName)?.value;if(!token)return null;
- try{
-  const {auth,key}=config();const user=await request(auth+"/auth/v1/user",{headers:{apikey:key,authorization:"Bearer "+token}});
-  if(!isAllowed(user?.id,process.env.KKMP_ALLOWED_USER_IDS))return null;
-  return {id:user.id,email:user.email,token};
- }catch{return null;}
-});
-export async function api(path,{method="GET",body,prefer}={}){
- const user=await session();if(!user)throw Error("Silakan masuk.");
- const {gateway}=config();
- return request(gateway+"/rest/v1/"+path,{method,headers:{authorization:"Bearer "+user.token,"content-type":"application/json",...(prefer?{prefer}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
-}
-export const rpc=(name,body={})=>api("rpc/"+name,{method:"POST",body});
-export const roles=cache(async()=>{
- const user=await session();if(!user)return {superAdmin:false,members:[]};
- const [superAdmin,members]=await Promise.all([rpc("is_platform_super_admin"),api(query("store_members",{select:"store_id,role",user_id:"eq."+user.id}))]);
- return {superAdmin:superAdmin===true,members:members||[]};
-});
-export async function requireAdmin(){const r=await roles();if(!r.superAdmin)throw Error("Hanya Super Admin.");return r;}
-export async function requireStaff(store){const r=await roles();if(!r.superAdmin&&!r.members.some(m=>m.store_id===store))throw Error("Akses toko ditolak.");return r;}
-export async function getLanding(){const r=await roles();if(!r.superAdmin){const published=await publicRpc("kkmp_cms_public_v1").catch(()=>null);return landing(published);}const rows=await api(query("app_settings",{select:"value",key:"eq."+landingKey,limit:"1"}));return landing(rows?.[0]?.value);}
-
-// Fetch proof path via RLS, then let gateway re-check resource-level permissions.
-// No file URL or storage credentials are returned to the page.
-export async function paymentProofUrl(proofId){
- const user=await session();if(!user)throw Error("Silakan masuk.");
- const rows=await api(query("manual_payment_proofs",{select:"id,order_id,user_id,proof_path",id:"eq."+id(proofId),limit:"1"}));const proof=rows?.[0];if(!proof)throw Error("Berkas tidak ditemukan atau akses ditolak.");
- const keyPath=paymentProofKey(proof.proof_path,proof.user_id,proof.order_id);const {gateway,auth,key}=config();
- const headers={authorization:"Bearer "+user.token};
- const res=await fetch(gateway+"/media/v1/sign/payment-proofs/"+keyPath,{headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
- if(res.ok){const body=await res.json();return secureMediaUrl(body.url);}
- if(res.status!==404)throw Error("Berkas tidak dapat dibuka.");
- const error=await res.json().catch(()=>null);if(error?.code!=="LEGACY_MEDIA")throw Error("Berkas tidak ditemukan.");
- const legacy=await request(auth+"/storage/v1/object/sign/payment-proofs/"+keyPath,{method:"POST",headers:{...headers,apikey:key,"content-type":"application/json"},body:JSON.stringify({expiresIn:900})});
- const signed=legacy?.signedURL??legacy?.signedUrl;if(typeof signed!=="string")throw Error("Berkas tidak tersedia.");
- // Supabase Storage returns /object/sign/...; keep fallback on the configured Auth origin.
- const base=new URL(auth);const url=new URL(signed.startsWith("/object/")?"/storage/v1"+signed:signed,base);if(url.origin!==base.origin||!url.pathname.startsWith("/storage/v1/object/sign/payment-proofs/"))throw Error("Tautan berkas tidak valid.");
- return secureMediaUrl(url.href);
-}
-
-export const publicSiteEnabled=()=>process.env.KKMP_PUBLIC_SITE_ENABLED==="true";
-export async function publicRpc(name,body={}){if(!["kkmp_cms_public_v1","kkmp_web_catalog_v1","kkmp_cms_media_read_v1"].includes(name))throw Error("Invalid public route");const {gateway}=config();return request(gateway+"/rest/v1/rpc/"+name,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});}
-export async function getPublicLanding(){if(!publicSiteEnabled())return null;const content=await publicRpc("kkmp_cms_public_v1");return content&&typeof content==="object"?landing(content):null;}
-export async function publicCategories(){const {gateway}=config();return request(gateway+"/rest/v1/"+query("categories",{select:"id,name",is_active:"eq.true",order:"sort_order,name"}));}
-
-export async function uploadPaymentProof({orderId,file,amount,bank,payer}){const u=await session();if(!u)throw Error("Silakan masuk.");const order=(await api(query("orders",{select:"id,user_id,status,payment_status,payment_method",id:"eq."+id(orderId),user_id:"eq."+u.id,limit:"1"})))?.[0];if(!order||order.payment_method!=="manual_transfer"||order.payment_status!=="pending"||order.status!=="pending_payment")throw Error("Pesanan tidak dapat menerima bukti.");if(!file||typeof file.arrayBuffer!=="function"||file.size>MAX_PROOF_BYTES||file.size<8)throw Error("Pilih bukti maksimal 3 MB.");const bytes=new Uint8Array(await file.arrayBuffer());const type=proofType(bytes,file.type);const path=u.id+"/"+order.id+"/"+randomUUID()+"."+type.ext;const {gateway}=config();await request(gateway+"/media/v1/object/payment-proofs/"+paymentProofKey(path,u.id,order.id),{method:"PUT",headers:{authorization:"Bearer "+u.token,"content-type":type.mime},body:bytes});return rpc("submit_manual_payment_proof",{p_order_id:order.id,p_proof_path:path,p_bank_name:bank||null,p_payer_name:payer||null,p_amount:amount});}
-
-export async function uploadCmsImage(file,alt){await requireAdmin();if(!file||typeof file.arrayBuffer!=="function"||file.size>262144)throw Error("Foto CMS maksimal 256 KiB. Kompres gambar terlebih dahulu.");const bytes=new Uint8Array(await file.arrayBuffer());const type=proofType(bytes,file.type);if(!type.mime.startsWith("image/"))throw Error("Hanya gambar JPG, PNG atau WebP.");return rpc("kkmp_cms_media_add_v1",{p_mime:type.mime,p_alt:alt,p_base64:Buffer.from(bytes).toString("base64")});}
-export async function uploadProductImage({store,product,image,file,primary}){const r=await roles();if(!r.superAdmin&&!r.members.some(m=>m.store_id===store&&["owner","admin"].includes(m.role)))throw Error("Akses pengelola ditolak.");const u=await session();if(!u)throw Error("Silakan masuk.");const prod=(await api(query("products",{select:"id,store_id",id:"eq."+id(product),store_id:"eq."+id(store),limit:"1"})))?.[0];if(!prod)throw Error("Produk tidak ditemukan.");if(!file||typeof file.arrayBuffer!=="function"||file.size>MAX_PROOF_BYTES)throw Error("Foto produk maksimal 3 MiB.");const bytes=new Uint8Array(await file.arrayBuffer());const type=proofType(bytes,file.type);if(!type.mime.startsWith("image/"))throw Error("Hanya gambar JPG, PNG atau WebP.");if(image){const row=(await api(query("product_images",{select:"id",id:"eq."+id(image),product_id:"eq."+prod.id,limit:"1"})))?.[0];if(!row)throw Error("Foto tidak ditemukan.");}const {gateway}=config();const path=store+"/"+product+"/"+randomUUID()+"."+type.ext;await request(gateway+"/media/v1/object/product-images/"+path,{method:"PUT",headers:{authorization:"Bearer "+u.token,"content-type":type.mime},body:bytes});const data={image_url:gateway+"/media/v1/public/product-images/"+path,storage_path:path};if(image)await api(query("product_images",{id:"eq."+image,product_id:"eq."+product}),{method:"PATCH",body:data});else await api("product_images",{method:"POST",body:{...data,product_id:product,is_primary:false}});}
+import {defaults,landing} from "./contracts.mjs";
+import {snapshot, snapshotCategories} from "./preview-catalog.mjs";
+// VISUAL PREVIEW ONLY. No network, authentication, database or storage writes. Public catalog is a read-only snapshot, admin is synthetic.
+const uid=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+const store={id:uid(1),name:"KKMP Kerten — contoh"};
+const user={id:uid(2),email:"demo@example.invalid"};
+const now="2026-12-15T04:00:00Z";
+const cat=[{id:uid(3),name:"Sembako"},{id:uid(4),name:"Kebutuhan harian"}];
+const products=[["Beras 5 kg",75000,28,65000],["Minyak goreng 1 L",18000,42,15000],["Gula pasir 1 kg",17000,35,14000],["Sabun mandi",6500,18,5000]].map(([name,price,qty,cost],i)=>({id:uid(10+i),store_id:store.id,name,price,unit:"pcs",sku:"DEMO-"+(i+1),status:"active",category_id:cat[i===3?1:0].id,is_featured:i===0,description:"Produk contoh untuk peninjauan desain.",short_description:"Data ilustrasi",product_images:[],product_variants:[],inventory:[{id:uid(20+i),available_qty:qty,reserved_qty:0,variant_id:null}],cost}));
+const catalog=products.map(p=>({inventory_id:p.inventory[0].id,product_id:p.id,product_name:p.name,variant_name:null,sku:p.sku,barcode:p.sku,price:p.price,available_qty:p.inventory[0].available_qty,has_cost:true,cost_price:p.cost}));
+const orders=[{id:uid(31),store_id:store.id,order_number:"DEMO-001",status:"completed",payment_status:"paid",payment_method:"cod",total_amount:75000,created_at:now,order_items:[{product_name:products[0].name,quantity:1,unit_price:75000}],manual_payment_proofs:[]},{id:uid(32),store_id:store.id,order_number:"DEMO-002",status:"pending_payment",payment_status:"pending",payment_method:"manual_transfer",total_amount:36000,created_at:now,order_items:[{product_name:products[1].name,quantity:2,unit_price:18000}],manual_payment_proofs:[{id:uid(33),amount:36000,status:"pending",bank_name:"Bank contoh",payer_name:"Pelanggan contoh",created_at:now}]}];
+const supplier={id:uid(41),name:"Pemasok contoh",phone:null,email:null,address:"Data contoh",is_active:true};
+const po={id:uid(42),po_number:"PO-DEMO-01",status:"partial",total_cost:300000,created_at:now,notes:"Contoh penerimaan sebagian",supplier_id:supplier.id,purchase_order_items:[{id:uid(43),product_id:products[1].id,quantity:20,received_quantity:10,unit_cost:15000,products:{name:products[1].name}}]};
+const st={id:uid(44),status:"counting",created_at:now,stocktake_items:products.map((p,i)=>({id:uid(50+i),system_qty:p.inventory[0].available_qty,counted_qty:i===0?27:null,products:{name:p.name}}))};
+const journal=[{id:uid(61),origin:"pos",source_id:uid(70),event_type:"sale",posted_at:now,debit:"cash_drawer",credit:"sales",amount:18000},{id:uid(62),origin:"pos",source_id:uid(70),event_type:"sale",posted_at:now,debit:"cogs",credit:"inventory",amount:15000},{id:uid(63),origin:"marketplace",source_id:orders[0].id,event_type:"completion",posted_at:now,debit:"accounts_receivable",credit:"sales",amount:75000},{id:uid(64),origin:"marketplace",source_id:orders[0].id,event_type:"payment",posted_at:now,debit:"cod_clearing",credit:"accounts_receivable",amount:75000},{id:uid(65),origin:"marketplace",source_id:orders[0].id,event_type:"completion",posted_at:now,debit:"cogs",credit:"inventory",amount:65000}];
+const pos={sales:18000,cogs:15000,expense:0,cash_in:18000,noncash_in:0,journal:journal.filter(x=>x.origin==="pos"),count:2,closed_shifts:[]};
+const accounts=Object.values(journal.reduce((a,x)=>{for(const [name,side] of [[x.debit,"debit"],[x.credit,"credit"]]){a[name]??={account:name,debit:0,credit:0};a[name][side]+=x.amount;}return a;},{}));
+const readOnly=()=>{throw Error("Preview visual: perubahan dan transaksi dinonaktifkan.");};
+export const signIn=async()=>readOnly(),signOut=async()=>{},session=async()=>user,roles=async()=>({superAdmin:true,members:[{store_id:store.id,role:"owner"}]}),requireAdmin=async()=>readOnly(),requireStaff=async()=>readOnly(),paymentProofUrl=async()=>readOnly(),uploadPaymentProof=async()=>readOnly();
+export const getLanding=async()=>landing(defaults),publicSiteEnabled=()=>true,getPublicLanding=getLanding,publicCategories=async()=>snapshotCategories;
+function filter(list,params){const wanted=params.get("id");return wanted?.startsWith("eq.")?list.filter(x=>x.id===wanted.slice(3)):list;}
+export async function api(path,{method="GET"}={}){if(method!=="GET")return readOnly();const [table,q]=path.split("?");const p=new URLSearchParams(q);const tables={stores:[store],products,categories:cat,orders,purchase_orders:[po],stocktakes:[st],suppliers:[supplier],carts:[{id:uid(80)}],addresses:[{id:uid(81),label:"Contoh",recipient_name:"Pelanggan contoh",city:"Surakarta"}],cart_items:[{id:uid(82),quantity:1,products:{name:products[0].name,price:75000}}]};return filter(tables[table]||[],p);}
+export async function rpc(name,args={}){switch(name){
+case "superadmin_list_stores":return [store];
+case "superadmin_list_orders":return orders;
+case "superadmin_dashboard":return {pesanan_contoh:2,produk_contoh:4};
+case "superadmin_list_users":return [{user_id:user.id,email:user.email,full_name:"Akun demo",is_super_admin:true,memberships:[{role:"owner"}]}];
+case "superadmin_audit_logs":return [{id:uid(85),created_at:now,actor_email:user.email,action:"demo_read",entity_type:"preview",store_name:store.name}];
+case "kkmp_web_catalog_v1":return args.p_product_id?products.filter(x=>x.id===args.p_product_id):products;
+case "kkmp_warehouse_products_v1":return products;
+case "kkmp_cms_media_list_v1":return [];
+case "kkmp_cms_media_read_v1":return null;
+case "kkmp_cms_admin_v1":return {published:null,revisions:[{id:uid(86),created_at:now,title:"Draf contoh"}]};
+case "kkmp_pos_catalog_v1":return catalog;
+case "kkmp_pos_state_v1":return {manager:true,shift:{id:uid(87),opened_at:now,opening_cash:100000,expected_cash:118000},recent:[{id:uid(70),created_at:now,method:"cash",total:18000}]};
+case "kkmp_pos_report_v1":return pos;
+case "kkmp_pos_receipt_v1":return {id:uid(70),store_name:store.name,created_at:now,items:[{name:products[1].name,qty:1,price:18000}],total:18000,method:"cash",tendered:20000,change:2000};
+case "kkmp_finance_reconciliation_v1":return {pos,online_payments:[{method:"cod",payment_count:1,amount:75000}],online_refunds:0,online_orders:[{status:"completed",payment_status:"paid",order_count:1,amount:75000},{status:"pending_payment",payment_status:"pending",order_count:1,amount:36000}],exceptions:{paid_order_without_paid_timestamp:0,refunded_order_without_completed_refund:0,multiple_paid_payment_records:0,online_items_without_historical_hpp:0}};
+case "kkmp_finance_journal_v1":return {legacy_orders:0,debit_total:248000,credit_total:248000,issue_count:0,accounts,journal,count:journal.length,issues:[]};
+case "quote_checkout_v2":return {subtotal:75000,discount:0,shipping:0,total:75000};
+default:return readOnly();}}
+export async function publicRpc(name,args={}){if(name==="kkmp_cms_public_v1")return getLanding();if(name==="kkmp_cms_media_read_v1")return null;if(name!=="kkmp_web_catalog_v1")return readOnly();return snapshot.filter(p=>(!args.p_product||p.id===args.p_product)&&(!args.p_category||p.category_id===args.p_category)&&(!args.p_query||p.name.toLowerCase().includes(String(args.p_query).toLowerCase()))).slice((Number(args.p_page||1)-1)*24,(Number(args.p_page||1)-1)*24+25);}
+export const uploadCmsImage=async()=>readOnly(),uploadProductImage=async()=>readOnly();

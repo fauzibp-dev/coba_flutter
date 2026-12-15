@@ -2,7 +2,7 @@ import "server-only";
 import {getPublicLanding,publicRpc,session} from "./server.js";
 import {uuid} from "./contracts.mjs";
 export const siteOrigin=()=>{try{const u=new URL(process.env.KKMP_SITE_URL||"https://kkmp-web.vercel.app");if(u.protocol==="https:"&&!u.username&&!u.password)return u.origin;}catch{}return "https://kkmp-web.vercel.app";};
-export const seoEnabled=()=>process.env.KKMP_SEO_ENABLED==="true"&&process.env.KKMP_PUBLIC_SITE_ENABLED==="true"&&process.env.VERCEL_ENV==="production";
+export const seoEnabled=()=>false;
 export async function publishedForSeo(){if(!seoEnabled())return null;try{return await getPublicLanding();}catch{return null;}}
 const privateMetadata={robots:{index:false,follow:false}};
 export async function pageMetadata(slug){if(!seoEnabled()||await session())return privateMetadata;const c=await publishedForSeo();if(!c)return privateMetadata;let title,description,image,kind="website";const path="/"+slug.join("/");

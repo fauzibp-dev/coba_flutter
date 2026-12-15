@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import 'app_media.dart';
 
@@ -178,37 +179,19 @@ class AdminOperationsRepository {
   }
 
   Future<String> createStocktake({String? notes}) async {
-    final storeId = await _storeId();
-    final userId = db.auth.currentUser!.id;
-    final row = await db.from('stocktakes').insert({
-      'store_id': storeId,
-      'status': 'counting',
-      'notes': notes?.trim(),
-      'created_by': userId,
-    }).select('id').single();
-    final id = row['id'] as String;
-    final inventory = _maps(await db
-        .from('inventory')
-        .select('product_id,variant_id,available_qty,products!inner(store_id)')
-        .eq('products.store_id', storeId));
-    if (inventory.isNotEmpty) {
-      await db.from('stocktake_items').insert(inventory.map((e) => {
-            'stocktake_id': id,
-            'product_id': e['product_id'],
-            'variant_id': e['variant_id'],
-            'system_qty': e['available_qty'],
-          }).toList());
-    }
-    return id;
+    final result = await db.rpc('kkmp_stocktake_create_v2', params: {
+      'p_store_id': await _storeId(),
+      'p_request_id': const Uuid().v4(),
+      'p_notes': notes?.trim(),
+    });
+    return result as String;
   }
-
   Future<void> setStocktakeCount(String itemId, int count) async {
     if (count < 0) throw StateError('Count cannot be negative');
-    await db.from('stocktake_items').update({'counted_qty': count}).eq('id', itemId);
+    await db.rpc('kkmp_stocktake_count_v2', params: {'p_item_id': itemId, 'p_counted_qty': count});
   }
-
   Future<void> completeStocktake(String id) async =>
-      db.rpc('complete_stocktake', params: {'p_stocktake_id': id});
+      db.rpc('kkmp_stocktake_complete_v2', params: {'p_stocktake_id': id});
 
   Future<List<Map<String, dynamic>>> purchaseOrders() async {
     final storeId = await _storeId();
@@ -237,60 +220,34 @@ class AdminOperationsRepository {
     }));
   }
 
-  Future<String> createPurchaseOrder({
-    String? supplierId,
-    String? notes,
-    DateTime? expectedAt,
-  }) async {
-    final storeId = await _storeId();
-    final seq = DateTime.now().microsecondsSinceEpoch.toString();
-    final row = await db.from('purchase_orders').insert({
-      'store_id': storeId,
-      'supplier_id': supplierId,
-      'po_number': 'PO-${seq.substring(seq.length - 10)}',
-      'status': 'draft',
-      'expected_at': expectedAt?.toUtc().toIso8601String(),
-      'notes': notes?.trim(),
-      'created_by': db.auth.currentUser!.id,
-    }).select('id').single();
-    return row['id'] as String;
+  Future<String> createPurchaseOrder({String? supplierId, String? notes, DateTime? expectedAt}) async {
+    final result = await db.rpc('kkmp_po_create_v1', params: {
+      'p_store_id': await _storeId(), 'p_request_id': const Uuid().v4(),
+      'p_supplier_id': supplierId, 'p_notes': notes?.trim(),
+      'p_expected_at': expectedAt?.toUtc().toIso8601String(),
+    });
+    return result as String;
   }
 
   Future<String> addPurchaseOrderItem({
-    required String purchaseOrderId,
-    required String productId,
-    String? variantId,
-    required int quantity,
-    required num unitCost,
+    required String purchaseOrderId, required String productId, String? variantId,
+    required int quantity, required num unitCost,
   }) async {
-    final value = await db.rpc('add_purchase_order_item', params: {
-      'p_purchase_order_id': purchaseOrderId,
-      'p_product_id': productId,
-      'p_variant_id': variantId,
-      'p_quantity': quantity,
-      'p_unit_cost': unitCost,
+    final result = await db.rpc('kkmp_po_add_item_v1', params: {
+      'p_purchase_order_id': purchaseOrderId, 'p_request_id': const Uuid().v4(),
+      'p_product_id': productId, 'p_variant_id': variantId,
+      'p_quantity': quantity, 'p_unit_cost': unitCost,
     });
-    return value as String;
+    return result as String;
   }
 
-  Future<void> markPurchaseOrderOrdered(String id) async {
-    final storeId = await _storeId();
-    final detail = await purchaseOrder(id);
-    final items = detail['purchase_order_items'] as List? ?? [];
-    if (items.isEmpty) throw StateError('Tambahkan item sebelum PO dikirim ke supplier.');
-    await db.from('purchase_orders').update({
-      'status': 'ordered',
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', id).eq('store_id', storeId).eq('status', 'draft');
-  }
+  Future<void> markPurchaseOrderOrdered(String id) async =>
+      db.rpc('kkmp_po_order_v1', params: {'p_purchase_order_id': id});
 
-  Future<void> receivePurchaseOrder(
-    String id,
-    List<Map<String, dynamic>> receipts,
-  ) async {
+  Future<void> receivePurchaseOrder(String id, List<Map<String, dynamic>> receipts) async {
     if (receipts.isEmpty) throw StateError('Tidak ada jumlah penerimaan.');
-    await db.rpc('receive_purchase_order', params: {
-      'p_purchase_order_id': id,
+    await db.rpc('kkmp_po_receive_v2', params: {
+      'p_purchase_order_id': id, 'p_request_id': const Uuid().v4(),
       'p_receipts': receipts,
     });
   }

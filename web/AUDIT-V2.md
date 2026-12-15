@@ -39,3 +39,5 @@ Lihat POS-BOOKKEEPING.md. Audit staging: 62 tabel bisnis, tidak ada POS/shift/jo
 
 ## Manual proof update
 009 QA: strict proof path, unique retry, pending order and amount validation, reject duplicate pending, approval only matching pending payment, direct status bypass blocked. Web private upload/review implemented; storage E2E and actual reconciliation still not verified. File header checks are not malware scanning. Android and gateway require coordinated release.
+
+010 operations: guarded mutation RPCs, direct DML revoked, PO and physical stocktake forms, inventory adjustment accounting. Android V2 repository coordinated; physical count now includes reserved quantity and manager finalizes. Need mobile copy/role UAT, durable retry UI, concurrent stocktake race testing and release migration review.

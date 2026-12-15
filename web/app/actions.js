@@ -38,3 +38,5 @@ export async function unpublishLanding(){await perform("/admin/cms",async()=>{aw
 
 export async function addCmsMedia(f){await perform("/admin/cms",async()=>{await uploadCmsImage(f.get("file"),required(f,"alt",200));return "/admin/cms?media=1";});}
 export async function saveProductImage(f){await perform("/admin/products",async()=>{const store=id(f.get("store"));await uploadProductImage({store,product:id(f.get("product")),image:f.get("image")?id(f.get("image")):null,file:f.get("file")});return "/admin/products?store="+store+"&saved=1";});}
+
+export async function setPrimaryImage(f){await perform("/admin/products",async()=>{const store=id(f.get("store"));await rpc("kkmp_product_primary_image_v1",{p_store_id:store,p_product_id:id(f.get("product")),p_image_id:id(f.get("image"))});return "/admin/products?store="+store+"&saved=1";});}

@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto";
 import {proofType,MAX_PROOF_BYTES} from "./payment-proof.mjs";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { isAllowed, query, landingKey, landing, id, paymentProofKey, secureMediaUrl } from "./contracts.mjs";
+import { catalogFilters, isAllowed, query, landingKey, landing, id, paymentProofKey, secureMediaUrl } from "./contracts.mjs";
 const cookieName="kkmp_session";
 export const publicCatalogOnly=()=>process.env.KKMP_PUBLIC_CATALOG_ONLY==="true";
 function config(){
@@ -71,18 +71,33 @@ export async function paymentProofUrl(proofId){
 }
 
 export const publicSiteEnabled=()=>process.env.KKMP_PUBLIC_SITE_ENABLED==="true";
+const publicProductFields="id,name,price,unit,category_id,short_description,description,product_images(image_url,is_primary,sort_order)";
+async function readPublicCatalogue(table,params){
+ const {auth}=config();
+ const key=process.env.KKMP_PUBLIC_CATALOG_KEY;
+ if(!key)throw Error("Konfigurasi katalog belum lengkap.");
+ return request(auth+"/rest/v1/"+query(table,params),{headers:{apikey:key}});
+}
+async function readPublicProducts({p_query,p_category,p_page,p_product}){
+ const {params}=catalogFilters({q:p_query,category:p_category,page:p_page});
+ const products=await readPublicCatalogue("products",{
+  ...params,
+  select:publicProductFields,
+  and:"(name.not.ilike.Tes Produk)",
+  ...(p_product?{id:"eq."+id(p_product),limit:"1",offset:"0"}:{}),
+ });
+ const cleanDescription=value=>String(value||"").trim().toLowerCase()==="tes produk"?"":value;
+ return products.map(product=>({
+  ...product,
+  description:cleanDescription(product.description),
+  short_description:cleanDescription(product.short_description),
+ }));
+}
 export async function publicRpc(name,body={}){
  if(!["kkmp_cms_public_v1","kkmp_web_catalog_v1","kkmp_cms_media_read_v1"].includes(name))throw Error("Invalid public route");
+ if(publicCatalogOnly())return name==="kkmp_web_catalog_v1"?readPublicProducts(body):null;
  const {gateway}=config();
- const response=await request(gateway+"/rest/v1/rpc/"+name,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
- if(!publicCatalogOnly()||name!=="kkmp_web_catalog_v1"||!Array.isArray(response))return response;
- // Keep the public catalogue free of the known staging fixture without editing product records.
- const isFixture=value=>String(value||"").trim().toLowerCase()==="tes produk";
- return response.filter(product=>!isFixture(product.name)).map(product=>({
-  ...product,
-  description:isFixture(product.description)?"":product.description,
-  short_description:isFixture(product.short_description)?"":product.short_description,
- }));
+ return request(gateway+"/rest/v1/rpc/"+name,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
 }
 export async function getPublicLanding(){
  if(!publicSiteEnabled())return null;
@@ -97,7 +112,12 @@ export async function getPublicLanding(){
   services:"Lihat katalog dan informasi layanan koperasi.",
  });
 }
-export async function publicCategories(){const {gateway}=config();return request(gateway+"/rest/v1/"+query("categories",{select:"id,name",is_active:"eq.true",order:"sort_order,name"}));}
+export async function publicCategories(){
+ const params={select:"id,name",is_active:"eq.true",order:"sort_order,name"};
+ if(publicCatalogOnly())return readPublicCatalogue("categories",params);
+ const {gateway}=config();
+ return request(gateway+"/rest/v1/"+query("categories",params));
+}
 
 export async function uploadPaymentProof({orderId,file,amount,bank,payer}){const u=await session();if(!u)throw Error("Silakan masuk.");const order=(await api(query("orders",{select:"id,user_id,status,payment_status,payment_method",id:"eq."+id(orderId),user_id:"eq."+u.id,limit:"1"})))?.[0];if(!order||order.payment_method!=="manual_transfer"||order.payment_status!=="pending"||order.status!=="pending_payment")throw Error("Pesanan tidak dapat menerima bukti.");if(!file||typeof file.arrayBuffer!=="function"||file.size>MAX_PROOF_BYTES||file.size<8)throw Error("Pilih bukti maksimal 3 MB.");const bytes=new Uint8Array(await file.arrayBuffer());const type=proofType(bytes,file.type);const path=u.id+"/"+order.id+"/"+randomUUID()+"."+type.ext;const {gateway}=config();await request(gateway+"/media/v1/object/payment-proofs/"+paymentProofKey(path,u.id,order.id),{method:"PUT",headers:{authorization:"Bearer "+u.token,"content-type":type.mime},body:bytes});return rpc("submit_manual_payment_proof",{p_order_id:order.id,p_proof_path:path,p_bank_name:bank||null,p_payer_name:payer||null,p_amount:amount});}
 

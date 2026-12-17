@@ -1,5 +1,6 @@
 import { api, rpc } from "../../lib/server.js";
 import { query, uuid } from "../../lib/contracts.mjs";
+import { shopSavePaymentSettings, shopSaveDeliveryZone } from "../shop-actions.js";
 import { saveStore, setReturn } from "../actions.js";
 import { Submit } from "./submit.jsx";
 
@@ -19,7 +20,7 @@ function StoreForm({store={}}){
  </form>;
 }
 
-export async function StoresWorkspace({search}){
+export async function StoresWorkspace({search,commerce=false}){
  const stores=rows(await api(query("stores",{select:"id,name,slug,description,address,phone,is_active",order:"name,id",limit:"200"})));
  return <>
   <div className="pagehead"><h1>Toko</h1><p>Kelola identitas, alamat, dan status toko koperasi.</p></div>
@@ -30,6 +31,7 @@ export async function StoresWorkspace({search}){
    <div className="sectionheading"><h2>{store.name}</h2><strong>{store.is_active?"Aktif":"Nonaktif"}</strong></div>
    <p>{store.address||"Alamat belum diisi."}{store.phone&&" · "+store.phone}</p>
    <details><summary>Edit toko</summary><StoreForm store={store}/></details>
+   {commerce&&<StoreCheckoutSettings store={store}/>}
   </section>)}
  </>;
 }
@@ -70,5 +72,44 @@ export async function ReturnsWorkspace({search}){
     </form>}
    </article>;
   })}
+ </>;
+}
+
+function DeliveryForm({store,zone={}}){
+ return <form action={shopSaveDeliveryZone} className="form formgrid">
+  <input type="hidden" name="store" value={store.id}/>{zone.id&&<input type="hidden" name="zone" value={zone.id}/>}
+  <label>Nama area<input name="name" defaultValue={zone.name} required maxLength={150}/></label>
+  <label>Kota / kabupaten<input name="city" defaultValue={zone.city??""} maxLength={100} required/></label>
+  <label>Kecamatan<input name="district" defaultValue={zone.district??""} maxLength={100}/></label>
+  <label>Ongkir<input name="fee" type="number" min="0" max="10000000" step=".01" defaultValue={zone.fee??0} required/></label>
+  <label className="check"><input type="checkbox" name="active" defaultChecked={zone.is_active??true}/>Area aktif</label>
+  <Submit>Simpan area</Submit>
+ </form>;
+}
+
+async function StoreCheckoutSettings({store}){
+ const [settings,delivers]=await Promise.all([
+  api(query("store_settings",{select:"bank_name,bank_account_name,bank_account_number",store_id:"eq."+store.id,limit:"1"})),
+  api(query("delivery_zones",{select:"id,name,city,district,fee,is_active",store_id:"eq."+store.id,order:"name,id",limit:"100"})),
+ ]);
+ const bank=rows(settings)[0]??{};
+ return <>
+  <details className="section"><summary>Rekening transfer</summary>
+   <p>Isi rekening penerimaan koperasi untuk menampilkan transfer bank pada checkout web.</p>
+   <form action={shopSavePaymentSettings} className="form formgrid">
+    <input type="hidden" name="store" value={store.id}/>
+    <label>Bank<input name="bank" defaultValue={bank.bank_name??""} maxLength={100}/></label>
+    <label>Nama pemilik rekening<input name="holder" defaultValue={bank.bank_account_name??""} maxLength={150}/></label>
+    <label>Nomor rekening<input name="account" inputMode="numeric" defaultValue={bank.bank_account_number??""} maxLength={34}/></label>
+    <Submit>Simpan rekening</Submit>
+   </form>
+  </details>
+  <details className="section"><summary>Area pengantaran lokal</summary>
+   <p>Pelanggan dapat memilih pengantaran untuk kota atau kecamatan yang aktif di sini.</p>
+   <details><summary>Tambah area</summary><DeliveryForm store={store}/></details>
+   {rows(delivers).map(zone=><details key={zone.id}><summary>{zone.name}{!zone.is_active&&" · Nonaktif"}</summary>
+    <DeliveryForm store={store} zone={zone}/>
+   </details>)}
+  </details>
  </>;
 }

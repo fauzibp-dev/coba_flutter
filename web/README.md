@@ -1,8 +1,16 @@
 # KKMP Kerten Web — private preview
 
+## Belanja web
+
+Pelanggan membuka [Belanja KKMP Kerten](https://kkmp-web.vercel.app/marketplace), memilih produk, lalu masuk dengan akun koperasi ketika checkout. Keranjang perangkat yang belum masuk digabung setelah autentikasi. Keranjang akun, pesanan, dan stok memakai Supabase yang sama dengan aplikasi Android. Pembeli melihat total dari basis data sebelum mengirim pesanan dan dapat memantau proses di Pesanan Saya.
+
+Bayar saat mengambil barang tersedia melalui metode COD. Pengelola dapat menyimpan rekening penerimaan dan area pengantaran dari **Admin → Toko**. Checkout web menawarkan transfer dan pengantaran sesuai data yang aktif. Pendaftaran menggunakan verifikasi email Supabase Auth.
+
+Rilis checkout memakai migrasi `supabase/migrations/20261217184752_shared_web_storefront_checkout.sql`. Aktifkan `KKMP_WEB_CHECKOUT_ENABLED=true` di Vercel Production setelah migrasi. Jalankan `npm test` dan `npm run build` dari `web`. `web/scripts/verify-storefront.sql` memeriksa kontrak keranjang bersama, COD, perhitungan ongkir, transfer, akses, dan pembatalan pada basis data terisolasi, lalu membatalkan semua data pengujian.
+
 ## Admin operasional
 
-Buka [Admin KKMP Kerten](https://kkmp-web.vercel.app/admin) dan masuk menggunakan akun koperasi. Supabase memeriksa keanggotaan toko atau peran Super Admin. Pesanan dan stok menggunakan basis data Supabase yang sama dengan Android. Katalog web tetap terbuka, dan pelanggan melakukan checkout melalui Android.
+Buka [Admin KKMP Kerten](https://kkmp-web.vercel.app/admin) dan masuk menggunakan akun koperasi. Supabase memeriksa keanggotaan toko atau peran Super Admin. Pesanan dan stok menggunakan basis data Supabase yang sama dengan Android. Pelanggan berbelanja melalui website dan Android dengan akun yang sama.
 
 Rilis ini memakai migrasi `supabase/migrations/20261217181318_operational_web_admin.sql`. Aktifkan `KKMP_OPERATIONAL_ADMIN_ENABLED=true` pada deployment Production bersama `KKMP_PUBLIC_CATALOG_ONLY=true`, `KKMP_PUBLIC_CATALOG_KEY` dan `KKMP_AUTH_URL` dari proyek Supabase koperasi. Deployment Preview memakai gateway dan akun pengujian yang dikonfigurasi sebelumnya.
 

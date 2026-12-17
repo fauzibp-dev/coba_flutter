@@ -1,8 +1,10 @@
 "use server";
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
-import {api,rpc,session,signIn,signOut,operationalAdmin,publicCatalogOnly,requireAdmin,requireStaff,paymentProofUrl,uploadPaymentProof,uploadCmsImage,uploadProductImage} from "../lib/server.js";
+import {api,rpc,session,signIn,signOut,operationalAdmin,storefrontEnabled,publicCatalogOnly,requireAdmin,requireStaff,paymentProofUrl,uploadPaymentProof,uploadCmsImage,uploadProductImage} from "../lib/server.js";
 import {id,quantity,choice,query,landingKey,defaults,shippingMethods,paymentMethods,orderStatuses} from "../lib/contracts.mjs";
+import {mergeGuestCart} from "../lib/storefront.js";
+import {shopReturn} from "../lib/storefront.mjs";
 import {amount} from "../lib/pos.mjs";
 const field=(f,k,max=2000)=>String(f.get(k)||"").trim().slice(0,max);
 function required(f,k,max=2000){const x=field(f,k,max);if(!x)throw Error("Lengkapi kolom wajib.");return x;}
@@ -13,14 +15,21 @@ async function perform(path,fn){
  redirect(target);
 }
 export async function login(f){
- let ok=false;
+ const commerce=storefrontEnabled();
+ const next=shopReturn(f.get("next"),commerce?"/marketplace":operationalAdmin()?"/admin":"/");
+ let failure;
+ let pending=false;
  try{
   const password=String(f.get("password")||"");
   if(!password||password.length>4096)throw Error("Kata sandi tidak valid.");
-  await signIn(required(f,"email",254),password);
-  ok=true;
- }catch{}
- redirect(ok?(operationalAdmin()?"/admin":"/"):"/login?error=1");
+  await signIn(required(f,"email",254),password,{admin:next==="/admin"||next.startsWith("/admin/")});
+  if(commerce&&!next.startsWith("/admin")){
+   try{await mergeGuestCart();}catch{pending=true;}
+  }
+ }catch(error){failure=error instanceof Error?error.message:"Login gagal.";
+ }
+ if(failure)redirect("/login?"+new URLSearchParams({next,error:failure}).toString());
+ redirect(pending?"/cart?merge=1":next);
 }
 export async function logout(){await signOut();redirect("/");}
 function allowCustomerCommerce(){

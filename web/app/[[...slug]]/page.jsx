@@ -1,11 +1,13 @@
 import Link from "next/link";
 import {randomUUID} from "node:crypto";
 import {notFound,redirect} from "next/navigation";
-import {api,rpc,session,roles,getLanding,getPublicLanding,publicRpc,publicCategories,publicSiteEnabled,publicCatalogOnly,operationalAdmin,adminLoginEnabled} from "../../lib/server.js";
+import {api,rpc,session,roles,getLanding,getPublicLanding,publicRpc,publicCategories,publicSiteEnabled,publicCatalogOnly,operationalAdmin,adminLoginEnabled,storefrontEnabled} from "../../lib/server.js";
 import {money,query,id,defaults,shippingMethods,orderStatuses} from "../../lib/contracts.mjs";
 import * as actions from "../actions.js";
 import {Brand,Login,Shell,LandingView,AdminNav,Submit,PublicShell,GraphicIcon} from "../components/interface.jsx";
-import {catalogFilters} from "../../lib/contracts.mjs";
+import {ShopAlert,ShopShell,ShopLogin,ShopCatalog,ShopProduct,ShopCart,ShopCheckout,ShopOrders,ShopOrder} from "../components/storefront.jsx";
+import {shopReturn} from "../../lib/storefront.mjs";
+import {catalogFilters,uuid} from "../../lib/contracts.mjs";
 import {PosWorkspace} from "../components/pos-workspace.jsx";
 import {AdminOrders} from "../components/admin-orders.jsx";
 import {StoresWorkspace,ReturnsWorkspace} from "../components/admin-settings.jsx";
@@ -40,7 +42,7 @@ async function Orders({user,search}){const data=rows(await api(query("orders",{s
 async function Admin({role,section,search,operational}){const superAdmin=role.superAdmin;const stores=role.members.map(m=>m.store_id);if(!superAdmin&&!stores.length)return <Empty text="Akses admin ditolak."/>;const onlySuper=["cms","users","audit","returns","stores"];if(onlySuper.includes(section)&&!superAdmin)return <Empty text="Hanya Super Admin."/>;const scope=stores.length?"in.("+stores.join(",")+")":"eq.00000000-0000-0000-0000-000000000000";const scoped=(table,params)=>api(query(table,{...params,...(!superAdmin?{store_id:scope}:{})}));let body;
 if(section==="finance"){body=await FinanceWorkspace({role,search});}
 else if(section==="pos"){body=await PosWorkspace({role,search});}
-else if(section==="stores"&&operational){body=await StoresWorkspace({search});}
+else if(section==="stores"&&operational){body=await StoresWorkspace({search,commerce:storefrontEnabled()});}
  else if(section==="returns"&&operational){body=await ReturnsWorkspace({search});}
  else if(section==="cms"&&operational&&search.preview==="1"){body=<><p className="notice">Pratinjau draf. <Link href="/admin/cms" className="textlink">Kembali ke editor</Link></p>{await Landing({role})}</>;}
  else if(section==="cms"){const [content,publication,media]=await Promise.all([getLanding(),rpc("kkmp_cms_admin_v1"),rpc("kkmp_cms_media_list_v1")]);const revisions=rows(publication.revisions);body=<><Head tag="CMS" title="Kelola website koperasi" desc="Simpan draf, pilih revisi yang sudah diperiksa, lalu publikasikan secara eksplisit."/><p className="notice">{publication.published?"Revisi diterbitkan: "+date(publication.published.published_at):"Belum ada konten diterbitkan."} · Situs publik {publicSiteEnabled()?"diaktifkan":"masih dikunci"}</p>{(search.saved||search.published||search.unpublished)&&<p role="status" className="notice">Perubahan disimpan.</p>}<section className="panel section"><h2>Pustaka foto</h2><p>Unggah JPG, PNG atau WebP, maksimal 256 KiB per foto. Simpan draf sebelum mengunggah foto baru.</p><form action={actions.addCmsMedia} className="form"><label>Foto<input type="file" name="file" accept="image/jpeg,image/png,image/webp" required/></label><label>Teks alternatif<input name="alt" required maxLength="200"/></label><Submit>Unggah foto</Submit></form>{search.media&&<p className="notice">Foto tersedia untuk dipilih di draf.</p>}<div className="cms-library">{rows(media).map(x=><figure key={x.id}><img className="cms-thumb" src={"/api/cms-media/"+x.id} alt={x.alt}/><figcaption>{x.alt}</figcaption></figure>)}</div></section><form action={actions.saveLanding} className="form panel">{Object.keys(defaults).map(k=><label key={k}>{({eyebrow:"Identitas",title:"Judul utama",description:"Deskripsi utama",about:"Tentang koperasi",vision:"Visi",contact:"Kontak",mission:"Misi",services:"Layanan",hours:"Jam layanan"})[k]}<textarea required name={k} defaultValue={content[k]} maxLength="2000"/></label>)}<ContentEditor content={content} media={rows(media)}/><Submit>Simpan draf baru</Submit><Link className="secondary" href={operational?"/admin/cms?preview=1":"/"}>Lihat draf</Link></form><section className="panel section"><h2>Riwayat revisi</h2><p>Pilih revisi yang akan tampil di website koperasi.</p><Table data={revisions} columns={[[ "created_at","Tanggal",date],["title","Judul"]]} action={x=>publication.published?.revision_id===x.id?<strong>Terbit</strong>:<form action={actions.publishLanding}><input type="hidden" name="revision" value={x.id}/><Submit>Publikasikan revisi</Submit></form>}/>{publication.published&&<form action={actions.unpublishLanding}><Submit>Tarik publikasi</Submit></form>}</section></>;}
@@ -57,6 +59,38 @@ export default async function Page({params,searchParams}) {
  const {slug=[]}=await params;
  const search=await searchParams;
  const path=slug.join("/");
+ if(storefrontEnabled()&&slug[0]!=="admin"){
+  const validProduct=slug[0]==="marketplace"&&slug.length===2&&uuid.test(slug[1]);
+  const orderDetail=slug[0]==="orders"&&slug.length===2&&uuid.test(slug[1]);
+  const newsPath=slug[0]==="berita"&&slug.length<=2;
+  if(!["","login","register","marketplace","cart","checkout","orders"].includes(path)&&!validProduct&&!orderDetail&&!newsPath)notFound();
+  const user=await session();
+  const next=shopReturn(search.next);
+  if((path==="checkout"||path==="orders"||orderDetail)&&!user)redirect("/login?"+new URLSearchParams({next:"/"+path}));
+  if((path==="login"||path==="register")&&user)redirect(next);
+  let content;
+  try{
+   if(path==="login"||path==="register")content=<ShopLogin next={next} error={search.error} register={path==="register"}/>;
+   else if(path==="marketplace")content=await ShopCatalog({search});
+   else if(validProduct)content=await ShopProduct({productId:slug[1],search});
+   else if(path==="cart")content=await ShopCart({user,search});
+   else if(path==="checkout")content=await ShopCheckout({user,search});
+   else if(path==="orders")content=await ShopOrders({user,search});
+   else if(orderDetail)content=await ShopOrder({user,orderId:slug[1],search});
+   else {
+    const published=await getPublicLanding();
+    if(published){
+     if(newsPath)content=slug[1]&&!published.news.some(n=>n.slug===slug[1])?<Empty text="Berita tidak ditemukan."/>:<News content={published} slug={slug[1]}/>;
+     else{
+      const products=rows(await publicRpc("kkmp_web_catalog_v1").catch(()=>[])).slice(0,4);
+      content=<><LandingView content={published} role={{superAdmin:false}} products={products}/>
+      {seoEnabled()&&<StructuredData data={{"@context":"https://schema.org","@type":"Organization",name:"Koperasi Kelurahan Merah Putih Kerten",url:siteOrigin(),logo:siteOrigin()+"/branding/kkmp-kerten.png"}}/>}</>;
+     }
+    }else content=<Empty text="Informasi koperasi sedang tidak tersedia."/>;
+   }
+  }catch(error){content=<ShopAlert message={error.message||"Layanan sedang tidak tersedia."}/>;}
+  return <ShopShell path={path} user={user}>{content}</ShopShell>;
+ }
  const catalogOnly=publicCatalogOnly();
  const operational=operationalAdmin();
  const publicPath=!path||["berita","marketplace"].includes(slug[0])&&slug.length<=2;
@@ -68,7 +102,7 @@ export default async function Page({params,searchParams}) {
  // Public pages use the published revision even when an editor is signed in.
  const user=catalogOnly&&publicPath?null:await session();
  if(path==="login"&&operational&&user)redirect("/admin");
- if(!user&&adminPath&&adminLoginEnabled())redirect("/login");
+ if(!user&&adminPath&&adminLoginEnabled())redirect(storefrontEnabled()?"/login?"+new URLSearchParams({next:"/"+path}):"/login");
  if(!user&&publicPath&&publicSiteEnabled()){
   const publicShell=children=><PublicShell path={path} showAccount={adminLoginEnabled()} account={operational?{href:"/admin",label:"Admin koperasi"}:undefined}>{children}</PublicShell>;
   try{

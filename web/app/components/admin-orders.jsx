@@ -29,6 +29,8 @@ function OrderDetail({order}){
   <div className="sectionheading"><div><h2>{order.order_number}</h2><small>{date(order.created_at)} · {order.stores?.name}</small></div><strong>{money(order.total_amount)}</strong></div>
   <p>{stateNames[order.status]||order.status} · {paymentNames[order.payment_status]||order.payment_status}</p>
   <p>{order.shipping_method==="pickup"?"Ambil di toko":"Pengantaran lokal"} · {order.payment_method==="manual_transfer"?"Transfer bank":"Bayar di tempat"}</p>
+  {order.address_snapshot?.recipient_name&&<p><strong>Penerima </strong>{order.address_snapshot.recipient_name} · {order.address_snapshot.phone}</p>}
+  {order.shipping_method==="local_delivery"&&order.address_snapshot?.address_line&&<p><strong>Alamat pengantaran </strong>{[order.address_snapshot.address_line,order.address_snapshot.district,order.address_snapshot.city].filter(Boolean).join(", ")}</p>}
   {order.customer_notes&&<p><strong>Catatan pelanggan </strong>{order.customer_notes}</p>}
   <div className="tablewrap"><table><thead><tr><th>Barang</th><th>Jumlah</th><th>Harga satuan</th><th>Subtotal</th></tr></thead>
    <tbody>{list(order.order_items).map(item=><tr key={item.id}><td>{item.product_name}{item.variant_name&&" · "+item.variant_name}</td><td>{item.quantity}</td><td>{money(item.unit_price)}</td><td>{money(item.subtotal)}</td></tr>)}</tbody>
@@ -49,7 +51,7 @@ export async function AdminOrders({scoped,search}){
  const status=typeof search.status==="string"&&Object.hasOwn(stateNames,search.status)?search.status:"";
  const orderId=typeof search.order==="string"&&uuid.test(search.order)?search.order:"";
  const size=25;
- const historyFields="id,store_id,order_number,status,payment_method,payment_status,shipping_method,subtotal,discount_amount,shipping_cost,total_amount,customer_notes,created_at,stores(name),order_items(id,product_name,variant_name,quantity,unit_price,subtotal),order_status_history(id,status,note,created_at)";
+ const historyFields="id,store_id,order_number,status,payment_method,payment_status,shipping_method,subtotal,discount_amount,shipping_cost,total_amount,customer_notes,address_snapshot,created_at,stores(name),order_items(id,product_name,variant_name,quantity,unit_price,subtotal),order_status_history(id,status,note,created_at)";
  const [records,details]=await Promise.all([
   scoped("orders",{
    select:"id,store_id,order_number,status,payment_status,total_amount,created_at,stores(name)",
@@ -69,7 +71,7 @@ export async function AdminOrders({scoped,search}){
   return "/admin/orders"+(params.size?"?"+params.toString():"");
  };
  return <>
-  <div className="pagehead"><h1>Pesanan</h1><p>Cari pesanan Android dan perbarui status pemenuhannya.</p></div>
+  <div className="pagehead"><h1>Pesanan</h1><p>Cari pesanan dari web dan Android, lalu perbarui status pemenuhannya.</p></div>
   {search.saved&&<p className="notice" role="status">Status pesanan diperbarui.</p>}
   {order&&<OrderDetail order={order}/>}
   {orderId&&!order&&<p className="notice">Pesanan tidak ditemukan atau di luar cakupan toko Anda.</p>}

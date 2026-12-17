@@ -1,5 +1,5 @@
 import "server-only";
-import {randomUUID} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
 import {proofType,MAX_PROOF_BYTES} from "./payment-proof.mjs";
 import { cookies } from "next/headers";
 import { cache } from "react";
@@ -7,6 +7,7 @@ import { catalogFilters, isAllowed, query, landingKey, landing, id, paymentProof
 const cookieName = "kkmp_session";
 export const publicCatalogOnly = () => process.env.KKMP_PUBLIC_CATALOG_ONLY === "true";
 export const operationalAdmin = () => publicCatalogOnly() && process.env.KKMP_OPERATIONAL_ADMIN_ENABLED === "true";
+export const storefrontEnabled = () => operationalAdmin() && process.env.KKMP_WEB_CHECKOUT_ENABLED === "true";
 export const adminLoginEnabled = () => !publicCatalogOnly() || operationalAdmin();
 
 function httpsOrigin(value) {
@@ -34,7 +35,28 @@ async function request(url, options = {}) {
  const res = await fetch(url, { ...options, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000) });
  const body = await res.text();
  if (!res.ok) {
-  throw Error(res.status === 401 ? "Sesi tidak valid. Masuk kembali." : res.status === 403 ? "Akses ditolak." : "Permintaan gagal (" + res.status + "). Periksa input atau hubungi admin.");
+  let detail;
+  try{detail=JSON.parse(body);}catch{}
+  const message=String(detail?.message??"");
+  const known=[
+   [/Checkout quote changed/,"Isi keranjang atau total berubah. Periksa kembali ringkasannya."],
+   [/Stock not enough/,"Stok berubah. Periksa jumlah barang di keranjang."],
+   [/Product unavailable|Product or variant unavailable|Variant unavailable|Stock not found/,"Produk atau varian sudah tidak tersedia."],
+   [/Cart contains another store|Multi-store checkout/,"Selesaikan keranjang toko sebelumnya sebelum menambah barang dari toko lain."],
+   [/Cart is empty/,"Keranjang kosong."],
+   [/Cart item limit|Invalid cart quantity/,"Jumlah barang melampaui batas keranjang."],
+   [/Delivery outside service area|Delivery address required|Address not found/,"Alamat berada di luar area pengantaran atau belum dipilih."],
+   [/Voucher|Minimum purchase|Minimum quantity/,"Voucher tidak memenuhi syarat atau sudah tidak berlaku."],
+   [/Bank transfer unavailable/,"Rekening transfer belum tersedia. Pilih bayar saat menerima."],
+   [/Payment proof awaits review/,"Bukti pembayaran Anda masih diperiksa."],
+   [/Payment deadline expired/,"Waktu pembayaran pesanan ini telah berakhir."],
+   [/Invalid login credentials|Email not confirmed/,"Periksa email, kata sandi, dan status verifikasi akun."],
+   [/email rate limit|over_email_send_rate_limit/i,"Pengiriman email sedang dibatasi. Coba kembali nanti."],
+  ].find(([pattern])=>pattern.test(message));
+  const error=Error(known?.[1]??(res.status===401?"Sesi tidak valid. Masuk kembali.":res.status===403?"Akses ditolak.":"Permintaan gagal ("+res.status+"). Silakan coba lagi."));
+  error.status=res.status;
+  error.code=detail?.code??detail?.error;
+  throw error;
  }
  return body ? JSON.parse(body) : null;
 }
@@ -64,7 +86,7 @@ async function accessRoles(userId, token) {
 
 const hasStaffAccess = role => role.superAdmin || role.members.length > 0;
 
-export async function signIn(email, password) {
+export async function signIn(email, password, {admin=false}={}) {
  if (!adminLoginEnabled()) throw Error("Halaman masuk belum tersedia.");
  const { auth, key } = config();
  const data = await request(auth + "/auth/v1/token?grant_type=password", {
@@ -76,7 +98,7 @@ export async function signIn(email, password) {
  const token = data?.access_token;
  if (typeof token !== "string" || !token) throw Error("Sesi tidak valid.");
  const allowed = operationalAdmin()
-  ? hasStaffAccess(await accessRoles(userId, token))
+  ? (storefrontEnabled()&&!admin&&!data.user?.is_anonymous)||hasStaffAccess(await accessRoles(userId, token))
   : isAllowed(userId, process.env.KKMP_ALLOWED_USER_IDS);
  if (!allowed) throw Error("Akun tidak memiliki akses ke halaman ini.");
  (await cookies()).set(cookieName, token, {
@@ -98,6 +120,7 @@ export const session = cache(async () => {
   const { auth, key } = config();
   const user = await request(auth + "/auth/v1/user", { headers: { apikey: key, authorization: "Bearer " + token } });
   const userId = id(user?.id);
+  if (storefrontEnabled()&&!user.is_anonymous)return {id:userId,email:user.email,token};
   if (operationalAdmin()) {
    const access = await accessRoles(userId, token);
    return hasStaffAccess(access) ? { id: userId, email: user.email, token, access } : null;
@@ -143,9 +166,9 @@ export async function paymentProofUrl(proofId){
  const keyPath=paymentProofKey(proof.proof_path,proof.user_id,proof.order_id);const {gateway,auth,key}=config();
  const headers={authorization:"Bearer "+user.token};
  if (operationalAdmin()) {
-  const order = (await api(query("orders", { select:"store_id", id:"eq."+proof.order_id, limit:"1" })))?.[0];
+  const order = (await api(query("orders", { select:"store_id,user_id", id:"eq."+proof.order_id, limit:"1" })))?.[0];
   if (!order) throw Error("Berkas tidak ditemukan atau akses ditolak.");
-  await requireStaff(order.store_id);
+  if(!storefrontEnabled()||order.user_id!==user.id)await requireStaff(order.store_id);
  } else {
   const res=await fetch(gateway+"/media/v1/sign/payment-proofs/"+keyPath,{headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
   if(res.ok){const body=await res.json();return secureMediaUrl(body.url);}
@@ -183,8 +206,10 @@ async function readPublicProducts({p_query,p_category,p_page,p_product}){
  }));
 }
 export async function publicRpc(name,body={}){
- if(!["kkmp_cms_public_v1","kkmp_web_catalog_v1","kkmp_cms_media_read_v1"].includes(name))throw Error("Invalid public route");
- if (publicCatalogOnly() && name === "kkmp_web_catalog_v1") return readPublicProducts(body);
+ if(!["kkmp_cms_public_v1","kkmp_web_catalog_v1","kkmp_cms_media_read_v1","kkmp_web_shop_options_v1"].includes(name))throw Error("Invalid public route");
+ if(name==="kkmp_web_shop_options_v1"&&!storefrontEnabled())return null;
+ if(publicCatalogOnly()&&name==="kkmp_web_catalog_v1"&&!storefrontEnabled())return readPublicProducts(body);
+ if(storefrontEnabled()&&name==="kkmp_web_catalog_v1")name="kkmp_storefront_products_v1";
  if (publicCatalogOnly() && !operationalAdmin()) return null;
  const { gateway, key } = config();
  return request(gateway + "/rest/v1/rpc/" + name, {
@@ -230,3 +255,38 @@ export async function uploadProductImage({store,product,image,file}){const r=awa
  });
  const data={image_url:native?auth+"/storage/v1/object/public"+bucketPath:gateway+"/media/v1/public"+bucketPath,storage_path:path};
  if(image)await api(query("product_images",{id:"eq."+image,product_id:"eq."+product}),{method:"PATCH",body:data});else await api("product_images",{method:"POST",body:{...data,product_id:product,is_primary:false}});}
+
+export async function registerShopCustomer({email,password,name}){
+ if(!storefrontEnabled())throw Error("Pendaftaran belum tersedia.");
+ const {auth,key}=config();
+ await request(auth+"/auth/v1/signup",{
+  method:"POST",headers:{apikey:key,"content-type":"application/json"},
+  body:JSON.stringify({email,password,data:{full_name:name}}),
+ });
+}
+
+export async function uploadShopProof({orderId,file,bank,payer}){
+ if(!storefrontEnabled())throw Error("Layanan pembayaran belum tersedia.");
+ const user=await session();
+ if(!user)throw Error("Silakan masuk.");
+ const order=(await api(query("orders",{
+  select:"id,status,payment_status,payment_method,payment_due_at",id:"eq."+id(orderId),user_id:"eq."+user.id,limit:"1",
+ })))?.[0];
+ if(!order||order.payment_method!=="manual_transfer"||order.payment_status!=="pending"||order.status!=="pending_payment")
+  throw Error("Pesanan tidak dapat menerima bukti pembayaran.");
+ if(order.payment_due_at&&Date.parse(order.payment_due_at)<Date.now())throw Error("Waktu pembayaran telah berakhir.");
+ if(!file||typeof file.arrayBuffer!=="function"||file.size>MAX_PROOF_BYTES||file.size<8)throw Error("Pilih berkas bukti maksimal 3 MB.");
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ const type=proofType(bytes,file.type);
+ const digest=createHash("sha256").update(bytes).digest("hex");
+ const path=user.id+"/"+order.id+"/"+digest+"."+type.ext;
+ const {auth,key}=config();
+ try{
+  await request(auth+"/storage/v1/object/payment-proofs/"+paymentProofKey(path,user.id,order.id),{
+   method:"POST",headers:{apikey:key,authorization:"Bearer "+user.token,"content-type":type.mime,"x-upsert":"false"},body:bytes,
+  });
+ }catch(error){
+  if(error.status!==409&&error.code!=="ResourceAlreadyExists"&&error.code!=="Duplicate")throw error;
+ }
+ return rpc("kkmp_web_submit_payment_proof_v1",{p_order_id:order.id,p_proof_path:path,p_bank_name:bank||null,p_payer_name:payer});
+}

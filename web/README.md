@@ -1,5 +1,15 @@
 # KKMP Kerten Web — private preview
 
+## Admin operasional
+
+Buka [Admin KKMP Kerten](https://kkmp-web.vercel.app/admin) dan masuk menggunakan akun koperasi. Supabase memeriksa keanggotaan toko atau peran Super Admin. Pesanan dan stok menggunakan basis data Supabase yang sama dengan Android. Katalog web tetap terbuka, dan pelanggan melakukan checkout melalui Android.
+
+Rilis ini memakai migrasi `supabase/migrations/20261217181318_operational_web_admin.sql`. Aktifkan `KKMP_OPERATIONAL_ADMIN_ENABLED=true` pada deployment Production bersama `KKMP_PUBLIC_CATALOG_ONLY=true`, `KKMP_PUBLIC_CATALOG_KEY` dan `KKMP_AUTH_URL` dari proyek Supabase koperasi. Deployment Preview memakai gateway dan akun pengujian yang dikonfigurasi sebelumnya.
+
+Jalankan `npm test` dan `npm run build` dari direktori `web`. Skrip `web/scripts/verify-operational-admin.sql` memeriksa POS, hak akses, checkout Android, pembayaran, retur, pengadaan, opname, serta publikasi pada salinan basis data dan membatalkan semua perubahan data pengujian.
+
+## Integrasi pengujian
+
 Judul magang: **PERANCANGAN DAN IMPLEMENTASI ARSITEKTUR PLATFORM KOPERASI DIGITAL BERBASIS ANDROID DAN WEB DENGAN INTEGRASI COMMERCE, BACK-OFFICE OPERATIONS, DAN PENGENDALIAN AKSES BERBASIS PERAN PADA KKMP KERTEN**
 
 ## Arsitektur

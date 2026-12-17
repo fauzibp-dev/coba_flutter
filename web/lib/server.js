@@ -5,8 +5,9 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { isAllowed, query, landingKey, landing, id, paymentProofKey, secureMediaUrl } from "./contracts.mjs";
 const cookieName="kkmp_session";
+export const publicCatalogOnly=()=>process.env.KKMP_PUBLIC_CATALOG_ONLY==="true";
 function config(){
- const auth=process.env.KKMP_AUTH_URL, key=process.env.KKMP_AUTH_KEY, gateway=process.env.KKMP_API_URL;
+ const auth=process.env.KKMP_AUTH_URL, key=process.env.KKMP_AUTH_KEY, gateway=process.env.KKMP_RELEASE_API_URL||process.env.KKMP_API_URL;
  if(!auth||!key||!gateway||![auth,gateway].every(x=>{try{return new URL(x).protocol==="https:"}catch{return false}}))throw Error("Konfigurasi server belum lengkap.");
  return {auth:auth.replace(/\/$/,""),gateway:gateway.replace(/\/$/,""),key};
 }
@@ -17,6 +18,7 @@ async function request(url,options={}){
  return body?JSON.parse(body):null;
 }
 export async function signIn(email,password){
+ if(publicCatalogOnly())throw Error("Portal ini menyediakan informasi dan katalog koperasi.");
  const {auth,key}=config();
  const data=await request(auth+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:key,"content-type":"application/json"},body:JSON.stringify({email,password})});
  if(!isAllowed(data?.user?.id,process.env.KKMP_ALLOWED_USER_IDS)||!data.access_token)throw Error("Akun tidak diizinkan untuk preview internal.");
@@ -27,6 +29,7 @@ export async function signOut(){
  (await cookies()).delete(cookieName);
 }
 export const session=cache(async()=>{
+ if(publicCatalogOnly())return null;
  const token=(await cookies()).get(cookieName)?.value;if(!token)return null;
  try{
   const {auth,key}=config();const user=await request(auth+"/auth/v1/user",{headers:{apikey:key,authorization:"Bearer "+token}});
@@ -68,8 +71,32 @@ export async function paymentProofUrl(proofId){
 }
 
 export const publicSiteEnabled=()=>process.env.KKMP_PUBLIC_SITE_ENABLED==="true";
-export async function publicRpc(name,body={}){if(!["kkmp_cms_public_v1","kkmp_web_catalog_v1","kkmp_cms_media_read_v1"].includes(name))throw Error("Invalid public route");const {gateway}=config();return request(gateway+"/rest/v1/rpc/"+name,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});}
-export async function getPublicLanding(){if(!publicSiteEnabled())return null;const content=await publicRpc("kkmp_cms_public_v1");return content&&typeof content==="object"?landing(content):null;}
+export async function publicRpc(name,body={}){
+ if(!["kkmp_cms_public_v1","kkmp_web_catalog_v1","kkmp_cms_media_read_v1"].includes(name))throw Error("Invalid public route");
+ const {gateway}=config();
+ const response=await request(gateway+"/rest/v1/rpc/"+name,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+ if(!publicCatalogOnly()||name!=="kkmp_web_catalog_v1"||!Array.isArray(response))return response;
+ // Keep the public catalogue free of the known staging fixture without editing product records.
+ const isFixture=value=>String(value||"").trim().toLowerCase()==="tes produk";
+ return response.filter(product=>!isFixture(product.name)).map(product=>({
+  ...product,
+  description:isFixture(product.description)?"":product.description,
+  short_description:isFixture(product.short_description)?"":product.short_description,
+ }));
+}
+export async function getPublicLanding(){
+ if(!publicSiteEnabled())return null;
+ const content=await publicRpc("kkmp_cms_public_v1");
+ if(content&&typeof content==="object")return landing(content);
+ if(process.env.KKMP_PUBLIC_PROFILE_FALLBACK!=="true")return null;
+ return landing({
+  description:"Informasi koperasi dan katalog produk dari Kelurahan Kerten, Kecamatan Laweyan, Surakarta.",
+  about:"KKMP Kerten adalah Koperasi Kelurahan Merah Putih Kerten di Laweyan, Surakarta. Portal ini menyediakan informasi koperasi dan akses ke katalog produk.",
+  vision:"",
+  mission:"",
+  services:"Lihat katalog dan informasi layanan koperasi.",
+ });
+}
 export async function publicCategories(){const {gateway}=config();return request(gateway+"/rest/v1/"+query("categories",{select:"id,name",is_active:"eq.true",order:"sort_order,name"}));}
 
 export async function uploadPaymentProof({orderId,file,amount,bank,payer}){const u=await session();if(!u)throw Error("Silakan masuk.");const order=(await api(query("orders",{select:"id,user_id,status,payment_status,payment_method",id:"eq."+id(orderId),user_id:"eq."+u.id,limit:"1"})))?.[0];if(!order||order.payment_method!=="manual_transfer"||order.payment_status!=="pending"||order.status!=="pending_payment")throw Error("Pesanan tidak dapat menerima bukti.");if(!file||typeof file.arrayBuffer!=="function"||file.size>MAX_PROOF_BYTES||file.size<8)throw Error("Pilih bukti maksimal 3 MB.");const bytes=new Uint8Array(await file.arrayBuffer());const type=proofType(bytes,file.type);const path=u.id+"/"+order.id+"/"+randomUUID()+"."+type.ext;const {gateway}=config();await request(gateway+"/media/v1/object/payment-proofs/"+paymentProofKey(path,u.id,order.id),{method:"PUT",headers:{authorization:"Bearer "+u.token,"content-type":type.mime},body:bytes});return rpc("submit_manual_payment_proof",{p_order_id:order.id,p_proof_path:path,p_bank_name:bank||null,p_payer_name:payer||null,p_amount:amount});}
